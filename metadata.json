@@ -1,0 +1,6 @@
+{
+  "name": "B GYM — Personal AI Gym Trainer",
+  "description": "AI-powered personal fitness and workout management platform with 3D muscle anatomy, exercise science, live Asia/Kolkata server-synced scheduling, and progressive overload analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

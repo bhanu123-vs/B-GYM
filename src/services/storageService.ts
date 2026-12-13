@@ -1,0 +1,623 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  AchievementRecord,
+  AIRecommendation,
+  BodyWeightLog,
+  EquipmentId,
+  ScheduleOverride,
+  UserProfile,
+  WorkoutSession,
+} from '../types';
+
+export const ALL_EQUIPMENT_IDS: EquipmentId[] = [
+  'dumbbells',
+  'barbells',
+  'adjustable_bench',
+  'incline_bench',
+  'cable_machine',
+  'chest_press_machine',
+  'shoulder_press_machine',
+  'lat_pulldown_machine',
+  'seated_cable_row',
+  'leg_press',
+  'leg_curl_machine',
+  'leg_extension_machine',
+  'calf_raise_machine',
+  'pull_up_bar',
+  'dip_bars',
+  'bodyweight',
+  'back_extension_bench',
+  'preacher_bench',
+];
+
+export const DEFAULT_PROFILE: UserProfile = {
+  uid: 'local-athlete',
+  displayName: 'Athlete',
+  age: 26,
+  heightCm: 175,
+  weightKg: 74,
+  experience: 'intermediate',
+  goals: ['Muscle growth', 'Strength'],
+  equipment: [...ALL_EQUIPMENT_IDS],
+  preferredDurationMin: 75,
+  defaultRestSec: 90,
+  soundEnabled: true,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+};
+
+const LOCAL_KEYS = {
+  profile: 'bgym_profile_v1',
+  sessions: 'bgym_sessions_v1',
+  weightLogs: 'bgym_weight_logs_v1',
+  achievements: 'bgym_achievements_v1',
+  aiRecs: 'bgym_ai_recs_v1',
+  overrides: 'bgym_schedule_overrides_v1',
+  welcomeSeen: 'bgym_welcome_seen_v1',
+  activeDraft: 'bgym_active_workout_draft_v1',
+};
+
+function readLocal<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeLocal<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function sanitizeId(input: string): string {
+  return input.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128) || 'item';
+}
+
+export function hasSeenWelcome(): boolean {
+  return localStorage.getItem(LOCAL_KEYS.welcomeSeen) === 'true';
+}
+
+export function markWelcomeSeen(): void {
+  localStorage.setItem(LOCAL_KEYS.welcomeSeen, 'true');
+}
+
+export function loadActiveWorkoutDraft(dateIso: string): {
+  dateIso: string;
+  startedAtMs: number;
+  exercises: WorkoutSession['exercises'];
+  replacements: WorkoutSession['replacements'];
+  notes: string;
+  activeIndex: number;
+} | null {
+  const draft = readLocal<{
+    dateIso: string;
+    startedAtMs: number;
+    exercises: WorkoutSession['exercises'];
+    replacements: WorkoutSession['replacements'];
+    notes: string;
+    activeIndex: number;
+  } | null>(LOCAL_KEYS.activeDraft, null);
+  if (!draft || draft.dateIso !== dateIso) return null;
+  return draft;
+}
+
+export function saveActiveWorkoutDraft(draft: {
+  dateIso: string;
+  startedAtMs: number;
+  exercises: WorkoutSession['exercises'];
+  replacements: WorkoutSession['replacements'];
+  notes: string;
+  activeIndex: number;
+} | null): void {
+  if (!draft) {
+    localStorage.removeItem(LOCAL_KEYS.activeDraft);
+    return;
+  }
+  writeLocal(LOCAL_KEYS.activeDraft, draft);
+}
+
+export async function loadAllUserData(uid?: string | null): Promise<{
+  profile: UserProfile;
+  sessions: WorkoutSession[];
+  weightLogs: BodyWeightLog[];
+  achievements: AchievementRecord[];
+  aiRecommendations: AIRecommendation[];
+  scheduleOverrides: ScheduleOverride[];
+}> {
+  const localProfile = readLocal<UserProfile>(LOCAL_KEYS.profile, DEFAULT_PROFILE);
+  const localSessions = readLocal<WorkoutSession[]>(LOCAL_KEYS.sessions, []);
+  const localWeightLogs = readLocal<BodyWeightLog[]>(LOCAL_KEYS.weightLogs, []);
+  const localAchievements = readLocal<AchievementRecord[]>(LOCAL_KEYS.achievements, []);
+  const localAiRecs = readLocal<AIRecommendation[]>(LOCAL_KEYS.aiRecs, []);
+  const localOverrides = readLocal<ScheduleOverride[]>(LOCAL_KEYS.overrides, []);
+
+  if (!uid || !auth.currentUser?.emailVerified) {
+    return {
+      profile: localProfile,
+      sessions: localSessions,
+      weightLogs: localWeightLogs,
+      achievements: localAchievements,
+      aiRecommendations: localAiRecs,
+      scheduleOverrides: localOverrides,
+    };
+  }
+
+  // Load authenticated user data from Firestore
+  let profile = { ...localProfile, uid };
+  const profilePath = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      profile = {
+        uid,
+        displayName: String(data.displayName || localProfile.displayName),
+        age: Number(data.age ?? localProfile.age),
+        heightCm: Number(data.heightCm ?? localProfile.heightCm),
+        weightKg: Number(data.weightKg ?? localProfile.weightKg),
+        experience: data.experience || localProfile.experience,
+        goals: Array.isArray(data.goals) ? data.goals : localProfile.goals,
+        equipment: Array.isArray(data.equipment) ? data.equipment : localProfile.equipment,
+        preferredDurationMin: Number(data.preferredDurationMin ?? localProfile.preferredDurationMin),
+        defaultRestSec: Number(data.defaultRestSec ?? localProfile.defaultRestSec),
+        soundEnabled: Boolean(data.soundEnabled ?? localProfile.soundEnabled),
+        createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : localProfile.createdAt,
+        updatedAt: typeof data.updatedAt?.toDate === 'function' ? data.updatedAt.toDate().toISOString() : localProfile.updatedAt,
+      };
+      writeLocal(LOCAL_KEYS.profile, profile);
+    } else {
+      await saveUserProfile(profile, uid, true);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, profilePath);
+  }
+
+  const sessionsPath = `users/${uid}/sessions`;
+  let sessions: WorkoutSession[] = localSessions;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'sessions'),
+      where('userId', '==', uid),
+      limit(200)
+    );
+    const snaps = await getDocs(q);
+    sessions = snaps.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          ...(data as Omit<WorkoutSession, 'createdAt'>),
+          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    writeLocal(LOCAL_KEYS.sessions, sessions);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, sessionsPath);
+  }
+
+  const weightPath = `users/${uid}/weightLogs`;
+  let weightLogs: BodyWeightLog[] = localWeightLogs;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'weightLogs'),
+      where('userId', '==', uid),
+      limit(200)
+    );
+    const snaps = await getDocs(q);
+    weightLogs = snaps.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          ...(data as Omit<BodyWeightLog, 'createdAt'>),
+          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+    writeLocal(LOCAL_KEYS.weightLogs, weightLogs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, weightPath);
+  }
+
+  const achPath = `users/${uid}/achievements`;
+  let achievements: AchievementRecord[] = localAchievements;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'achievements'),
+      where('userId', '==', uid),
+      limit(50)
+    );
+    const snaps = await getDocs(q);
+    achievements = snaps.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...(data as Omit<AchievementRecord, 'earnedAt'>),
+        earnedAt: typeof data.earnedAt?.toDate === 'function' ? data.earnedAt.toDate().toISOString() : new Date().toISOString(),
+      };
+    });
+    writeLocal(LOCAL_KEYS.achievements, achievements);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, achPath);
+  }
+
+  const recsPath = `users/${uid}/aiRecommendations`;
+  let aiRecommendations: AIRecommendation[] = localAiRecs;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'aiRecommendations'),
+      where('userId', '==', uid),
+      limit(50)
+    );
+    const snaps = await getDocs(q);
+    aiRecommendations = snaps.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          ...(data as Omit<AIRecommendation, 'createdAt'>),
+          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    writeLocal(LOCAL_KEYS.aiRecs, aiRecommendations);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, recsPath);
+  }
+
+  const ovPath = `users/${uid}/scheduleOverrides`;
+  let scheduleOverrides: ScheduleOverride[] = localOverrides;
+  try {
+    const q = query(
+      collection(db, 'users', uid, 'scheduleOverrides'),
+      where('userId', '==', uid),
+      limit(50)
+    );
+    const snaps = await getDocs(q);
+    scheduleOverrides = snaps.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...(data as Omit<ScheduleOverride, 'createdAt'>),
+        createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+      };
+    });
+    writeLocal(LOCAL_KEYS.overrides, scheduleOverrides);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, ovPath);
+  }
+
+  return {
+    profile,
+    sessions,
+    weightLogs,
+    achievements,
+    aiRecommendations,
+    scheduleOverrides,
+  };
+}
+
+export async function saveUserProfile(
+  profile: UserProfile,
+  uid?: string | null,
+  isCreate = false
+): Promise<UserProfile> {
+  const sanitized: UserProfile = {
+    ...profile,
+    uid: uid || profile.uid || 'local-athlete',
+    displayName: profile.displayName.trim().slice(0, 80) || 'Athlete',
+    age: Math.min(100, Math.max(13, Math.round(profile.age))),
+    heightCm: Math.min(250, Math.max(100, Math.round(profile.heightCm))),
+    weightKg: Math.min(300, Math.max(25, Math.round(profile.weightKg * 10) / 10)),
+    goals: profile.goals.slice(0, 6),
+    equipment: profile.equipment.slice(0, 25),
+    preferredDurationMin: Math.min(150, Math.max(30, Math.round(profile.preferredDurationMin))),
+    defaultRestSec: Math.min(300, Math.max(15, Math.round(profile.defaultRestSec))),
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeLocal(LOCAL_KEYS.profile, sanitized);
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}`;
+    try {
+      const ref = doc(db, 'users', uid);
+      if (isCreate) {
+        await setDoc(ref, {
+          uid,
+          displayName: sanitized.displayName,
+          age: sanitized.age,
+          heightCm: sanitized.heightCm,
+          weightKg: sanitized.weightKg,
+          experience: sanitized.experience,
+          goals: sanitized.goals,
+          equipment: sanitized.equipment,
+          preferredDurationMin: sanitized.preferredDurationMin,
+          defaultRestSec: sanitized.defaultRestSec,
+          soundEnabled: sanitized.soundEnabled,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          await setDoc(ref, {
+            uid,
+            displayName: sanitized.displayName,
+            age: sanitized.age,
+            heightCm: sanitized.heightCm,
+            weightKg: sanitized.weightKg,
+            experience: sanitized.experience,
+            goals: sanitized.goals,
+            equipment: sanitized.equipment,
+            preferredDurationMin: sanitized.preferredDurationMin,
+            defaultRestSec: sanitized.defaultRestSec,
+            soundEnabled: sanitized.soundEnabled,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(ref, {
+            displayName: sanitized.displayName,
+            age: sanitized.age,
+            heightCm: sanitized.heightCm,
+            weightKg: sanitized.weightKg,
+            experience: sanitized.experience,
+            goals: sanitized.goals,
+            equipment: sanitized.equipment,
+            preferredDurationMin: sanitized.preferredDurationMin,
+            defaultRestSec: sanitized.defaultRestSec,
+            soundEnabled: sanitized.soundEnabled,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  }
+
+  return sanitized;
+}
+
+export async function saveWorkoutSession(
+  session: WorkoutSession,
+  uid?: string | null
+): Promise<WorkoutSession> {
+  const cleanId = sanitizeId(session.id);
+  const cleanSession: WorkoutSession = {
+    ...session,
+    id: cleanId,
+    userId: uid || session.userId || 'local-athlete',
+    workoutTitle: session.workoutTitle.slice(0, 120),
+    notes: session.notes.slice(0, 1000),
+    exercises: session.exercises.slice(0, 10),
+    replacements: session.replacements.slice(0, 10),
+  };
+
+  const existing = readLocal<WorkoutSession[]>(LOCAL_KEYS.sessions, []);
+  const updated = [cleanSession, ...existing.filter((s) => s.id !== cleanId)];
+  writeLocal(LOCAL_KEYS.sessions, updated);
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/sessions/${cleanId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'sessions', cleanId), {
+        id: cleanId,
+        userId: uid,
+        dateIso: cleanSession.dateIso,
+        dayOfWeek: cleanSession.dayOfWeek,
+        workoutTitle: cleanSession.workoutTitle,
+        status: cleanSession.status,
+        durationSec: cleanSession.durationSec,
+        totalExercises: cleanSession.totalExercises,
+        completedExercises: cleanSession.completedExercises,
+        completedSets: cleanSession.completedSets,
+        totalReps: cleanSession.totalReps,
+        totalVolumeKg: cleanSession.totalVolumeKg,
+        notes: cleanSession.notes,
+        exercises: cleanSession.exercises,
+        replacements: cleanSession.replacements,
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return cleanSession;
+}
+
+export async function addBodyWeightLog(
+  log: BodyWeightLog,
+  uid?: string | null
+): Promise<BodyWeightLog> {
+  const cleanId = sanitizeId(log.id);
+  const cleanLog: BodyWeightLog = {
+    ...log,
+    id: cleanId,
+    userId: uid || log.userId || 'local-athlete',
+    weightKg: Math.min(300, Math.max(25, Math.round(log.weightKg * 10) / 10)),
+    note: log.note.slice(0, 200),
+  };
+
+  const existing = readLocal<BodyWeightLog[]>(LOCAL_KEYS.weightLogs, []);
+  const updated = [...existing.filter((l) => l.id !== cleanId), cleanLog].sort((a, b) =>
+    a.dateIso.localeCompare(b.dateIso)
+  );
+  writeLocal(LOCAL_KEYS.weightLogs, updated);
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/weightLogs/${cleanId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'weightLogs', cleanId), {
+        id: cleanId,
+        userId: uid,
+        dateIso: cleanLog.dateIso,
+        weightKg: cleanLog.weightKg,
+        note: cleanLog.note,
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return cleanLog;
+}
+
+export async function saveAchievement(
+  ach: AchievementRecord,
+  uid?: string | null
+): Promise<AchievementRecord> {
+  const cleanId = sanitizeId(ach.id);
+  const cleanAch: AchievementRecord = {
+    ...ach,
+    id: cleanId,
+    userId: uid || ach.userId || 'local-athlete',
+  };
+
+  const existing = readLocal<AchievementRecord[]>(LOCAL_KEYS.achievements, []);
+  if (!existing.some((a) => a.achievementKey === cleanAch.achievementKey)) {
+    writeLocal(LOCAL_KEYS.achievements, [...existing, cleanAch]);
+  }
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/achievements/${cleanId}`;
+    try {
+      const ref = doc(db, 'users', uid, 'achievements', cleanId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: cleanId,
+          userId: uid,
+          achievementKey: cleanAch.achievementKey.slice(0, 64),
+          title: cleanAch.title.slice(0, 100),
+          description: cleanAch.description.slice(0, 240),
+          earnedAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return cleanAch;
+}
+
+export async function saveAIRecommendation(
+  rec: AIRecommendation,
+  uid?: string | null
+): Promise<AIRecommendation> {
+  const cleanId = sanitizeId(rec.id);
+  const cleanRec: AIRecommendation = {
+    ...rec,
+    id: cleanId,
+    userId: uid || rec.userId || 'local-athlete',
+    title: rec.title.slice(0, 120),
+    reason: rec.reason.slice(0, 600),
+    targetExerciseId: rec.targetExerciseId.slice(0, 80),
+  };
+
+  const existing = readLocal<AIRecommendation[]>(LOCAL_KEYS.aiRecs, []);
+  writeLocal(LOCAL_KEYS.aiRecs, [cleanRec, ...existing.filter((r) => r.id !== cleanId)].slice(0, 50));
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/aiRecommendations/${cleanId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'aiRecommendations', cleanId), {
+        id: cleanId,
+        userId: uid,
+        dateIso: cleanRec.dateIso,
+        category: cleanRec.category,
+        title: cleanRec.title,
+        reason: cleanRec.reason,
+        targetExerciseId: cleanRec.targetExerciseId,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return cleanRec;
+}
+
+export async function updateAIRecommendationStatus(
+  recId: string,
+  status: 'accepted' | 'rejected',
+  uid?: string | null
+): Promise<void> {
+  const cleanId = sanitizeId(recId);
+  const existing = readLocal<AIRecommendation[]>(LOCAL_KEYS.aiRecs, []);
+  writeLocal(
+    LOCAL_KEYS.aiRecs,
+    existing.map((r) => (r.id === cleanId ? { ...r, status } : r))
+  );
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/aiRecommendations/${cleanId}`;
+    try {
+      await updateDoc(doc(db, 'users', uid, 'aiRecommendations', cleanId), {
+        status,
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+}
+
+export async function saveScheduleOverride(
+  override: ScheduleOverride,
+  uid?: string | null
+): Promise<ScheduleOverride> {
+  const cleanId = sanitizeId(override.id);
+  const cleanOv: ScheduleOverride = {
+    ...override,
+    id: cleanId,
+    userId: uid || override.userId || 'local-athlete',
+    reason: override.reason.slice(0, 400),
+  };
+
+  const existing = readLocal<ScheduleOverride[]>(LOCAL_KEYS.overrides, []);
+  writeLocal(LOCAL_KEYS.overrides, [cleanOv, ...existing.filter((o) => o.id !== cleanId)].slice(0, 50));
+
+  if (uid && auth.currentUser?.emailVerified) {
+    const path = `users/${uid}/scheduleOverrides/${cleanId}`;
+    try {
+      await setDoc(doc(db, 'users', uid, 'scheduleOverrides', cleanId), {
+        id: cleanId,
+        userId: uid,
+        originalDateIso: cleanOv.originalDateIso,
+        targetDateIso: cleanOv.targetDateIso,
+        workoutDay: cleanOv.workoutDay,
+        action: cleanOv.action,
+        reason: cleanOv.reason,
+        createdAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  return cleanOv;
+}
+
+export function clearAllLocalData(): void {
+  Object.values(LOCAL_KEYS).forEach((k) => localStorage.removeItem(k));
+}

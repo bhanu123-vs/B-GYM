@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Personal athlete profile, goals, experience level, and available gym equipment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "age": { "type": "number" },
+        "heightCm": { "type": "number" },
+        "weightKg": { "type": "number" },
+        "experience": { "type": "string", "enum": ["beginner", "intermediate", "advanced"] },
+        "goals": { "type": "array", "description": "Selected fitness objectives (max 6)" },
+        "equipment": { "type": "array", "description": "Available gym equipment IDs (max 25)" },
+        "preferredDurationMin": { "type": "number" },
+        "defaultRestSec": { "type": "number" },
+        "soundEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "age", "heightCm", "weightKg", "experience", "goals", "equipment", "preferredDurationMin", "defaultRestSec", "soundEnabled", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "Workout Session",
+      "description": "Completed, partial, or skipped workout session with per-set performance and replacements.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "dayOfWeek": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] },
+        "workoutTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["completed", "partial", "skipped"] },
+        "durationSec": { "type": "number" },
+        "totalExercises": { "type": "number" },
+        "completedExercises": { "type": "number" },
+        "completedSets": { "type": "number" },
+        "totalReps": { "type": "number" },
+        "totalVolumeKg": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "exercises": { "type": "array", "description": "Logged exercise performances (max 10)" },
+        "replacements": { "type": "array", "description": "Exercise replacement records (max 10)" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "dateIso", "dayOfWeek", "workoutTitle", "status", "durationSec", "totalExercises", "completedExercises", "completedSets", "totalReps", "totalVolumeKg", "notes", "exercises", "replacements", "createdAt"]
+    },
+    "BodyWeightLog": {
+      "title": "Body Weight Log",
+      "description": "Periodic body weight check-in record in kilograms.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "weightKg": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "dateIso", "weightKg", "note", "createdAt"]
+    },
+    "AchievementRecord": {
+      "title": "Achievement Record",
+      "description": "Unlocked training milestone badge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "achievementKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "earnedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "achievementKey", "title", "description", "earnedAt"]
+    },
+    "AIRecommendation": {
+      "title": "AI Recommendation",
+      "description": "Progressive overload or recovery adjustment recommended by the AI trainer.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "category": { "type": "string", "enum": ["overload", "recovery", "volume", "alternative"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "targetExerciseId": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "dateIso", "category", "title", "reason", "targetExerciseId", "status", "createdAt"]
+    },
+    "ScheduleOverride": {
+      "title": "Schedule Override",
+      "description": "Temporary missed-workout reschedule or skip record without mutating the base 6-day split.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "originalDateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "targetDateIso": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "workoutDay": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] },
+        "action": { "type": "string", "enum": ["rescheduled", "skipped"] },
+        "reason": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "originalDateIso", "targetDateIso", "workoutDay", "action", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private athlete profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "Workout history sessions belonging to the athlete."
+    },
+    "/users/{userId}/weightLogs/{logId}": {
+      "schema": { "$ref": "#/entities/BodyWeightLog" },
+      "description": "Body weight history logs belonging to the athlete."
+    },
+    "/users/{userId}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/AchievementRecord" },
+      "description": "Unlocked training achievements belonging to the athlete."
+    },
+    "/users/{userId}/aiRecommendations/{recId}": {
+      "schema": { "$ref": "#/entities/AIRecommendation" },
+      "description": "AI trainer progressive overload and recovery suggestions."
+    },
+    "/users/{userId}/scheduleOverrides/{overrideId}": {
+      "schema": { "$ref": "#/entities/ScheduleOverride" },
+      "description": "Temporary missed-workout reschedule or skip actions."
+    }
+  }
+}
