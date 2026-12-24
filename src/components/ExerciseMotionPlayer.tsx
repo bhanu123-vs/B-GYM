@@ -38,10 +38,16 @@ const ANATOMICAL_PLATES: Record<
   | 'back_row'
   | 'shoulders'
   | 'lateral_raise'
+  | 'face_pull'
+  | 'reverse_fly'
   | 'biceps'
+  | 'wrist_curl'
+  | 'farmers_carry'
   | 'triceps'
   | 'overhead_triceps'
   | 'squat'
+  | 'leg_press'
+  | 'leg_extension'
   | 'hinge'
   | 'leg_curl'
   | 'calves'
@@ -441,6 +447,160 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.85, 0.77], b: [0.85, 0.77] },
     ],
   },
+  face_pull: {
+    id: 'face_pull',
+    title: 'Cable Rope Face Pull & External Rotation',
+    imageSrc: '/src/assets/images/anim_face_pull_1798120567831.jpg',
+    isLightBg: false,
+    leftLabel: 'Arms Extended Start',
+    rightLabel: 'Peak High-Row Squeeze',
+    leftPhase: 'Extend Arms Straight Holding Rope Ends',
+    rightPhase: 'Pull Rope to Forehead & Externally Rotate',
+    anchors: [
+      { a: [0.42, 0.37], b: [0.50, 0.19], weight: 1.6 },
+      { a: [0.51, 0.40], b: [0.71, 0.21], weight: 1.6 },
+      { a: [0.52, 0.35], b: [0.48, 0.28], weight: 1.3 },
+      { a: [0.65, 0.36], b: [0.81, 0.27], weight: 1.4 },
+      { a: [0.25, 0.67], b: [0.25, 0.56], weight: 1.2 },
+      // Pinned tower, head, torso, hips, legs & feet
+      { a: [0.35, 0.08], b: [0.35, 0.08] },
+      { a: [0.22, 0.87], b: [0.22, 0.87] },
+      { a: [0.67, 0.20], b: [0.66, 0.20] },
+      { a: [0.67, 0.32], b: [0.66, 0.32] },
+      { a: [0.68, 0.56], b: [0.67, 0.56] },
+      { a: [0.60, 0.72], b: [0.60, 0.72] },
+      { a: [0.76, 0.72], b: [0.76, 0.72] },
+      { a: [0.54, 0.94], b: [0.54, 0.94] },
+      { a: [0.77, 0.92], b: [0.77, 0.92] },
+    ],
+  },
+  reverse_fly: {
+    id: 'reverse_fly',
+    title: 'Rear-Delt Reverse Fly Abduction Mechanics',
+    imageSrc: '/src/assets/images/anim_reverse_fly_1798120570307.jpg',
+    isLightBg: false,
+    leftLabel: 'Forward Stretch Start',
+    rightLabel: 'Wide Rear-Delt Squeeze',
+    leftPhase: 'Brace Chest on Pad With Arms Forward',
+    rightPhase: 'Sweep Arms Wide & Squeeze Rear Delts',
+    anchors: [
+      { a: [0.25, 0.39], b: [0.16, 0.39], arc: [-0.03, 0.0], weight: 1.6 },
+      { a: [0.35, 0.38], b: [0.28, 0.38], weight: 1.3 },
+      { a: [0.67, 0.36], b: [0.88, 0.40], arc: [0.04, 0.0], weight: 1.7 },
+      { a: [0.69, 0.36], b: [0.79, 0.38], weight: 1.4 },
+      { a: [0.58, 0.14], b: [0.86, 0.18], weight: 1.4 },
+      { a: [0.26, 0.65], b: [0.26, 0.60], weight: 1.1 },
+      // Pinned head, torso, hips, legs & machine base
+      { a: [0.60, 0.21], b: [0.59, 0.21] },
+      { a: [0.61, 0.35], b: [0.60, 0.35] },
+      { a: [0.60, 0.56], b: [0.60, 0.56] },
+      { a: [0.37, 0.65], b: [0.37, 0.65] },
+      { a: [0.35, 0.90], b: [0.35, 0.90] },
+      { a: [0.55, 0.09], b: [0.55, 0.09] },
+      { a: [0.65, 0.90], b: [0.65, 0.90] },
+    ],
+  },
+  wrist_curl: {
+    id: 'wrist_curl',
+    title: 'Forearm Wrist Flexion Mechanics',
+    imageSrc: '/src/assets/images/anim_wrist_curl_1798120569332.jpg',
+    isLightBg: false,
+    leftLabel: 'Wrist Lowered Stretch',
+    rightLabel: 'Peak Wrist Curl',
+    leftPhase: 'Anchor Forearms & Lower Wrists Under Control',
+    rightPhase: 'Curl Only the Wrists Upward & Squeeze',
+    anchors: [
+      { a: [0.32, 0.57], b: [0.28, 0.46], weight: 1.5 },
+      { a: [0.52, 0.58], b: [0.51, 0.47], weight: 1.6 },
+      { a: [0.76, 0.51], b: [0.75, 0.43], weight: 1.6 },
+      { a: [0.88, 0.48], b: [0.89, 0.38], weight: 1.4 },
+      // Pinned elbows, torso, knees, bench & feet
+      { a: [0.36, 0.38], b: [0.36, 0.38] },
+      { a: [0.43, 0.48], b: [0.43, 0.46] },
+      { a: [0.58, 0.37], b: [0.58, 0.37] },
+      { a: [0.44, 0.25], b: [0.44, 0.25] },
+      { a: [0.35, 0.48], b: [0.35, 0.48] },
+      { a: [0.52, 0.62], b: [0.52, 0.62] },
+      { a: [0.58, 0.93], b: [0.58, 0.93] },
+      { a: [0.83, 0.85], b: [0.83, 0.85] },
+      { a: [0.16, 0.72], b: [0.16, 0.72] },
+    ],
+  },
+  farmers_carry: {
+    id: 'farmers_carry',
+    title: 'Loaded Farmer’s Carry Walk & Grip Mechanics',
+    imageSrc: '/src/assets/images/anim_farmers_carry_1798120572181.jpg',
+    isLightBg: false,
+    leftLabel: 'Braced Stride Setup',
+    rightLabel: 'Peak Grip & Core Tension',
+    leftPhase: 'Pack Shoulders Down & Stand Tall',
+    rightPhase: 'Crush Handles & Drive Controlled Steps',
+    anchors: [
+      // Rock-solid upright posture anchors while green forearms, traps & core pulse cleanly
+      { a: [0.46, 0.12], b: [0.46, 0.12] },
+      { a: [0.45, 0.21], b: [0.45, 0.21] },
+      { a: [0.48, 0.38], b: [0.48, 0.37], weight: 1.1 },
+      { a: [0.33, 0.56], b: [0.33, 0.56] },
+      { a: [0.59, 0.55], b: [0.59, 0.55] },
+      { a: [0.46, 0.51], b: [0.46, 0.51] },
+      { a: [0.41, 0.72], b: [0.41, 0.72] },
+      { a: [0.50, 0.72], b: [0.50, 0.72] },
+      { a: [0.34, 0.85], b: [0.34, 0.85] },
+      { a: [0.51, 0.93], b: [0.51, 0.93] },
+    ],
+  },
+  leg_press: {
+    id: 'leg_press',
+    title: '45° Leg Press Sled Mechanics',
+    imageSrc: '/src/assets/images/anim_leg_press_1798120572344.jpg',
+    isLightBg: false,
+    leftLabel: 'Lowered Deep Depth',
+    rightLabel: 'Extended Press Drive',
+    leftPhase: 'Control Sled Down Keeping Lower Back Flat',
+    rightPhase: 'Drive Through Heels Without Locking Knees',
+    anchors: [
+      { a: [0.48, 0.42], b: [0.63, 0.58], weight: 1.6 },
+      { a: [0.45, 0.41], b: [0.60, 0.57], weight: 1.5 },
+      { a: [0.73, 0.41], b: [0.79, 0.38], weight: 1.5 },
+      { a: [0.69, 0.36], b: [0.73, 0.33], weight: 1.4 },
+      { a: [0.82, 0.44], b: [0.85, 0.41], weight: 1.4 },
+      { a: [0.46, 0.53], b: [0.55, 0.62], weight: 1.3 },
+      // Pinned head, torso, backrest, handles & base frame
+      { a: [0.27, 0.32], b: [0.27, 0.32] },
+      { a: [0.32, 0.45], b: [0.32, 0.45] },
+      { a: [0.45, 0.63], b: [0.45, 0.63] },
+      { a: [0.50, 0.68], b: [0.50, 0.68] },
+      { a: [0.16, 0.47], b: [0.16, 0.47] },
+      { a: [0.18, 0.88], b: [0.18, 0.88] },
+      { a: [0.84, 0.88], b: [0.84, 0.88] },
+    ],
+  },
+  leg_extension: {
+    id: 'leg_extension',
+    title: 'Seated Isolated Knee Extension Mechanics',
+    imageSrc: '/src/assets/images/anim_leg_extension_1798120570138.jpg',
+    isLightBg: false,
+    leftLabel: '90° Knee Start',
+    rightLabel: 'Full Quad Lockout',
+    leftPhase: 'Seat Back Flat & Control Shins Down',
+    rightPhase: 'Extend Lower Legs Straight & Squeeze Quads',
+    anchors: [
+      { a: [0.41, 0.77], b: [0.29, 0.56], arc: [-0.08, 0.02], weight: 1.7 },
+      { a: [0.36, 0.84], b: [0.25, 0.62], arc: [-0.08, 0.02], weight: 1.7 },
+      { a: [0.28, 0.81], b: [0.18, 0.57], arc: [-0.08, 0.02], weight: 1.6 },
+      { a: [0.46, 0.67], b: [0.38, 0.58], arc: [-0.03, 0.01], weight: 1.3 },
+      { a: [0.47, 0.46], b: [0.47, 0.39], weight: 1.1 },
+      // Pinned head, torso, hips, thighs, knees & machine frame
+      { a: [0.66, 0.16], b: [0.66, 0.16] },
+      { a: [0.66, 0.34], b: [0.66, 0.34] },
+      { a: [0.63, 0.56], b: [0.63, 0.56] },
+      { a: [0.73, 0.63], b: [0.73, 0.63] },
+      { a: [0.47, 0.54], b: [0.47, 0.54] },
+      { a: [0.38, 0.53], b: [0.38, 0.53] },
+      { a: [0.48, 0.11], b: [0.48, 0.11] },
+      { a: [0.81, 0.87], b: [0.81, 0.87] },
+    ],
+  },
 };
 
 function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
@@ -469,9 +629,20 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'barbell_row':
     case 'db_row':
     case 'shrugs':
-    case 'reverse_pec_deck':
-    case 'face_pull':
       return ANATOMICAL_PLATES.back_row;
+
+    case 'face_pull':
+      return ANATOMICAL_PLATES.face_pull;
+
+    case 'reverse_pec_deck':
+      return exercise.id === 'rear_delt_cable_fly'
+        ? {
+            ...ANATOMICAL_PLATES.reverse_fly,
+            title: 'Rear Delt Reverse Fly Pattern',
+            leftPhase: 'Arms Forward Stretching Rear Delts',
+            rightPhase: 'Sweep Arms Wide & Squeeze Rear Shoulders',
+          }
+        : ANATOMICAL_PLATES.reverse_fly;
 
     case 'shoulder_press':
       return ANATOMICAL_PLATES.shoulders;
@@ -483,9 +654,20 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'hammer_curl':
     case 'preacher_curl':
     case 'incline_curl':
-    case 'wrist_curl':
-    case 'farmers_carry':
       return ANATOMICAL_PLATES.biceps;
+
+    case 'wrist_curl':
+      return exercise.id === 'reverse_wrist_curls'
+        ? {
+            ...ANATOMICAL_PLATES.wrist_curl,
+            title: 'Forearm Wrist Extension Mechanics',
+            leftPhase: 'Anchor Forearms With Palms Down & Lower Wrists',
+            rightPhase: 'Extend Wrists Upward & Squeeze Extensors',
+          }
+        : ANATOMICAL_PLATES.wrist_curl;
+
+    case 'farmers_carry':
+      return ANATOMICAL_PLATES.farmers_carry;
 
     case 'overhead_triceps_ext':
       return ANATOMICAL_PLATES.overhead_triceps;
@@ -494,9 +676,13 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.triceps;
 
     case 'squat':
-    case 'leg_press':
-    case 'leg_extension':
       return ANATOMICAL_PLATES.squat;
+
+    case 'leg_press':
+      return ANATOMICAL_PLATES.leg_press;
+
+    case 'leg_extension':
+      return ANATOMICAL_PLATES.leg_extension;
 
     case 'leg_curl':
       return ANATOMICAL_PLATES.leg_curl;
