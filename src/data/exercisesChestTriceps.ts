@@ -626,7 +626,7 @@ export const CHEST_TRICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Barbell Decline Bench Press', url: 'https://exrx.net/WeightExercises/PectoralSternal/BBDeclineBenchPress' },
     ],
-    rigType: 'flat_db_press',
+    rigType: 'decline_press',
   },
   {
     id: 'decline_dumbbell_press',
@@ -666,7 +666,7 @@ export const CHEST_TRICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Decline Bench Press', url: 'https://exrx.net/WeightExercises/PectoralSternal/DBDeclineBenchPress' },
     ],
-    rigType: 'flat_db_press',
+    rigType: 'decline_db_press',
   },
   // TRICEPS
   {

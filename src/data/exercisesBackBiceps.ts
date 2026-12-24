@@ -607,7 +607,7 @@ export const BACK_BICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Cable Standing Behind-Back Curl Mechanics', url: 'https://exrx.net/WeightExercises/Biceps/CBOneArmCurl' },
     ],
-    rigType: 'incline_curl',
+    rigType: 'bayesian_curl',
   },
   {
     id: 'drag_curls',
@@ -727,7 +727,7 @@ export const BACK_BICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Concentration Curl', url: 'https://exrx.net/WeightExercises/Biceps/DBConcentrationCurl' },
     ],
-    rigType: 'preacher_curl',
+    rigType: 'concentration_curl',
   },
   {
     id: 'wide_grip_barbell_curls',
@@ -930,7 +930,7 @@ export const BACK_BICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Reverse Wrist Curl', url: 'https://exrx.net/WeightExercises/WristExtensors/DBReverseWristCurl' },
     ],
-    rigType: 'wrist_curl',
+    rigType: 'reverse_wrist_curl',
   },
   {
     id: 'farmers_carries',

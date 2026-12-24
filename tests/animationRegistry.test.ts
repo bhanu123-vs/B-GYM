@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ALL_EXERCISES } from '../src/data/exercises';
+import {
+  ANATOMICAL_PLATES,
+  EXERCISE_ANIMATION_REGISTRY,
+  resolveExerciseAnimation,
+} from '../src/data/animationRegistry';
+
+const ids = ALL_EXERCISES.map((e) => e.id);
+const uniqueIds = new Set(ids);
+
+assert.equal(ids.length, uniqueIds.size, 'Duplicate exercise IDs detected in ALL_EXERCISES');
+
+const missingRegistry: string[] = [];
+const rigMismatches: string[] = [];
+const missingAssets: string[] = [];
+
+for (const ex of ALL_EXERCISES) {
+  const binding = EXERCISE_ANIMATION_REGISTRY[ex.id];
+  if (!binding) {
+    missingRegistry.push(ex.id);
+    continue;
+  }
+  if (binding.rigType !== ex.rigType) {
+    rigMismatches.push(`${ex.id}: registry=${binding.rigType} vs data=${ex.rigType}`);
+  }
+  const resolved = resolveExerciseAnimation(ex);
+  const diskPath = path.join(process.cwd(), resolved.plate.imageSrc.replace(/^\//, ''));
+  if (!fs.existsSync(diskPath)) {
+    missingAssets.push(`${ex.id} -> ${resolved.plate.imageSrc}`);
+  }
+}
+
+// Check no orphaned registry entries exist
+const orphanedRegistry = Object.keys(EXERCISE_ANIMATION_REGISTRY).filter((id) => !uniqueIds.has(id));
+
+// Check forbidden mismatched plate assignments
+const mustNotEqual: Array<[string, string, string]> = [
+  ['incline_dumbbell_fly', 'cable_fly', 'Incline Dumbbell Fly must not use cable fly plate'],
+  ['dumbbell_front_raises', 'lateral_raise', 'Front Raises must not use lateral raise plate'],
+  ['forward_leaning_chest_dips', 'push_ups', 'Chest Dips must not use push-up plate'],
+  ['straight_arm_cable_pulldowns', 'back_pulldown', 'Straight-Arm Pulldown must not use lat pulldown plate'],
+  ['dumbbell_shrugs', 'back_row', 'Dumbbell Shrugs must not use row plate'],
+  ['barbell_shrugs', 'back_row', 'Barbell Shrugs must not use row plate'],
+  ['concentration_curls', 'biceps', 'Concentration Curls must not use standing curl plate'],
+  ['reverse_crunches', 'core', 'Reverse Crunches must not use cable crunch plate'],
+  ['dead_bugs', 'core', 'Dead Bugs must not use cable crunch plate'],
+  ['controlled_abdominal_crunches', 'reverse_crunch', 'Ab Crunches must not use reverse crunch plate'],
+  ['cable_woodchoppers', 'core', 'Cable Woodchoppers must not use cable crunch plate'],
+  ['side_planks', 'plank', 'Side Planks must not use regular plank plate'],
+  ['bulgarian_split_squats', 'squat', 'Bulgarian Split Squats must not use regular squat plate'],
+  ['good_mornings', 'hinge', 'Good Mornings must not use RDL plate'],
+  ['barbell_hip_thrusts', 'hinge', 'Hip Thrusts must not use RDL plate'],
+  ['glute_bridges', 'hinge', 'Glute Bridges must not use RDL plate'],
+  ['leg_press_calf_raises', 'calves', 'Leg Press Calf Raises must not use standing calf raise plate'],
+  ['leg_press', 'squat', 'Leg Press must not use squat plate'],
+  ['leg_extensions', 'squat', 'Leg Extensions must not use squat plate'],
+];
+
+const forbiddenFailures: string[] = [];
+for (const [exId, badPlate, msg] of mustNotEqual) {
+  const actual = EXERCISE_ANIMATION_REGISTRY[exId]?.plateId;
+  if (actual === badPlate) forbiddenFailures.push(`${msg} (got ${actual})`);
+}
+
+// Summary counts
+let dedicated = 0;
+let shared = 0;
+let pending = 0;
+for (const b of Object.values(EXERCISE_ANIMATION_REGISTRY)) {
+  if (b.matchType === 'dedicated') dedicated++;
+  else if (b.matchType === 'shared_biomechanics') shared++;
+  else pending++;
+}
+
+assert.equal(missingRegistry.length, 0, `Missing registry entries: ${missingRegistry.join(', ')}`);
+assert.equal(orphanedRegistry.length, 0, `Orphaned registry entries: ${orphanedRegistry.join(', ')}`);
+assert.equal(rigMismatches.length, 0, `rigType mismatches: ${rigMismatches.join('; ')}`);
+assert.equal(missingAssets.length, 0, `Missing image assets: ${missingAssets.join('; ')}`);
+assert.equal(forbiddenFailures.length, 0, `Forbidden mappings: ${forbiddenFailures.join('; ')}`);
+
+console.log(
+  JSON.stringify(
+    {
+      status: 'PASS',
+      totalExercises: ALL_EXERCISES.length,
+      totalPlates: Object.keys(ANATOMICAL_PLATES).length,
+      dedicated,
+      sharedBiomechanics: shared,
+      equipmentPending: pending,
+      missingRegistry: missingRegistry.length,
+      orphanedRegistry: orphanedRegistry.length,
+      rigMismatches: rigMismatches.length,
+      missingAssets: missingAssets.length,
+      forbiddenFailures: forbiddenFailures.length,
+    },
+    null,
+    2,
+  ),
+);

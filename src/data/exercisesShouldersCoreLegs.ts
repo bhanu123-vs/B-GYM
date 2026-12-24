@@ -124,7 +124,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Front Raise', url: 'https://exrx.net/WeightExercises/DeltoidAnterior/DBFrontRaise' },
     ],
-    rigType: 'lateral_raise',
+    rigType: 'front_raise',
   },
   {
     id: 'cable_lateral_raises',
@@ -496,7 +496,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Crunch Kinesiology', url: 'https://exrx.net/WeightExercises/RectusAbdominis/BWCrunch' },
     ],
-    rigType: 'reverse_crunch',
+    rigType: 'ab_crunch',
   },
   {
     id: 'side_planks',
@@ -576,7 +576,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Cable Woodchopper', url: 'https://exrx.net/WeightExercises/Obliques/CBWoodchop' },
     ],
-    rigType: 'cable_crunch',
+    rigType: 'cable_woodchopper',
   },
   {
     id: 'planks',
@@ -988,7 +988,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Barbell Good Morning', url: 'https://exrx.net/WeightExercises/Hamstrings/BBGoodMorning' },
     ],
-    rigType: 'rdl',
+    rigType: 'good_morning',
   },
   {
     id: 'barbell_hip_thrusts',
@@ -1073,7 +1073,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Glute Bridge Kinesiology', url: 'https://exrx.net/WeightExercises/GluteusMaximus/BWGluteBridge' },
     ],
-    rigType: 'hip_thrust',
+    rigType: 'glute_bridge',
   },
   {
     id: 'bulgarian_split_squats',
@@ -1113,7 +1113,7 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Single-Leg Split Squat', url: 'https://exrx.net/WeightExercises/Quadriceps/DBSingleLegSplitSquat' },
     ],
-    rigType: 'squat',
+    rigType: 'bulgarian_split_squat',
   },
   // CALVES
   {
@@ -1238,6 +1238,6 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Sled Calf Press', url: 'https://exrx.net/WeightExercises/Gastrocnemius/SL45CalfPress' },
     ],
-    rigType: 'calf_raise_standing',
+    rigType: 'leg_press_calf_raise',
   },
 ];
