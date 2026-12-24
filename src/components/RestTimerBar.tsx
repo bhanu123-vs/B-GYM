@@ -46,11 +46,16 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   const [completedAlert, setCompletedAlert] = useState(false);
   const chimePlayedRef = useRef(false);
   const lastTriggerRef = useRef(triggerKey);
+  const prevDefaultSecondsRef = useRef(defaultSeconds);
 
   useEffect(() => {
-    setDuration(defaultSeconds);
-    if (!running && triggerKey === lastTriggerRef.current) {
-      setRemaining(defaultSeconds);
+    if (prevDefaultSecondsRef.current !== defaultSeconds) {
+      prevDefaultSecondsRef.current = defaultSeconds;
+      setDuration(defaultSeconds);
+      if (!running && triggerKey === lastTriggerRef.current) {
+        setRemaining(defaultSeconds);
+        setCompletedAlert(false);
+      }
     }
   }, [defaultSeconds, running, triggerKey]);
 

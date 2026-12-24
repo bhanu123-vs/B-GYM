@@ -132,22 +132,31 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
 
   // Rest day interactive checklist
   const [recoveryChecks, setRecoveryChecks] = useState<Record<string, boolean>>({});
+  const hadDraftOnMountRef = React.useRef<boolean>(Boolean(loadActiveWorkoutDraft(clock.istDateIso)));
+  const lastInitializedDateRef = React.useRef<string>(clock.istDateIso);
+  const sessionsRef = React.useRef(sessions);
+  sessionsRef.current = sessions;
+  const defaultRestRef = React.useRef(profile.defaultRestSec);
+  defaultRestRef.current = profile.defaultRestSec;
 
-  // Re-initialize if weekday changes at midnight IST
+  // Re-initialize only when the IST calendar date actually rolls over
   useEffect(() => {
+    if (lastInitializedDateRef.current === clock.istDateIso) return;
+    lastInitializedDateRef.current = clock.istDateIso;
     const draft = loadActiveWorkoutDraft(clock.istDateIso);
+    hadDraftOnMountRef.current = Boolean(draft);
     if (!draft && !plan.isRestDay) {
       setExercisesState(
         plan.exerciseIds.map((id) => {
           const ex = EXERCISE_MAP[id];
-          const lastWeight = getLastWeightForExercise(id, sessions);
+          const lastWeight = getLastWeightForExercise(id, sessionsRef.current);
           const defaultReps = parseDefaultReps(ex?.repRange || '10');
           return {
             exerciseId: id,
             exerciseName: ex?.name || id,
             muscleGroup: ex?.muscleGroup || 'Chest',
             targetRepRange: ex?.repRange || '8–12',
-            restSeconds: ex?.restSeconds || profile.defaultRestSec || 90,
+            restSeconds: ex?.restSeconds || defaultRestRef.current || 90,
             skipped: false,
             sets: Array.from({ length: ex?.defaultSets || 3 }, (_, idx) => ({
               setNumber: idx + 1,
@@ -164,11 +173,11 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
       setSessionNotes('');
       setCompletedSummary(null);
     }
-  }, [clock.istDateIso, plan.isRestDay, plan.exerciseIds, profile.defaultRestSec]);
+  }, [clock.istDateIso, plan.isRestDay, plan.exerciseIds]);
 
   // Populate prior working weights once cloud sessions arrive if user has not edited/logged sets yet
   useEffect(() => {
-    if (sessions.length === 0 || plan.isRestDay || loadActiveWorkoutDraft(clock.istDateIso)) return;
+    if (sessions.length === 0 || plan.isRestDay || hadDraftOnMountRef.current) return;
     setExercisesState((prev) => {
       const anyTouched = prev.some((ex) => ex.skipped || ex.sets.some((s) => s.completed));
       if (anyTouched) return prev;
@@ -328,13 +337,18 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
     field: 'weightKg' | 'reps',
     value: number
   ) => {
+    const safeVal = Number.isFinite(value)
+      ? field === 'weightKg'
+        ? Math.min(1000, Math.max(0, value))
+        : Math.min(500, Math.max(0, Math.round(value)))
+      : 0;
     setExercisesState((prev) =>
       prev.map((ex, i) => {
         if (i !== exIdx) return ex;
         return {
           ...ex,
           sets: ex.sets.map((s, si) =>
-            si === setIdx ? { ...s, [field]: Math.max(0, value) } : s
+            si === setIdx ? { ...s, [field]: safeVal } : s
           ),
         };
       })

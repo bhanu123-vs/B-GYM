@@ -25,6 +25,29 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
+function safeParseJson(raw: string | undefined): Record<string, unknown> {
+  const cleaned = (raw || '{}')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+  const parsed = JSON.parse(cleaned || '{}');
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('AI returned an unexpected response format. Please try again.');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function getAiErrorStatus(msg: string): number {
+  return msg.includes('GEMINI_API_KEY') ? 503 : 500;
+}
+
+function clampRating(val: unknown): number | string {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 'Not reported';
+  return Math.min(5, Math.max(1, Math.round(n)));
+}
+
 // Authoritative Server UTC Timestamp Endpoint (synchronized to Asia/Kolkata on client)
 app.get('/api/time', (_req, res) => {
   const nowMs = Date.now();
@@ -41,7 +64,8 @@ app.get('/api/time', (_req, res) => {
 app.post('/api/ai/trainer-chat', async (req, res) => {
   try {
     const { message, history, profile, recentSessions, activeExercise, recoveryFeedback } = req.body ?? {};
-    if (!message || typeof message !== 'string') {
+    const trimmedMessage = typeof message === 'string' ? message.trim() : '';
+    if (!trimmedMessage) {
       res.status(400).json({ error: 'Message is required.' });
       return;
     }
@@ -77,7 +101,7 @@ STRICT SAFETY & ACCURACY RULES:
           .join('\n')
       : '';
 
-    const prompt = `ATHLETE CONTEXT:\n${contextBlock}\n\n${priorMessages ? `RECENT CONVERSATION:\n${priorMessages}\n\n` : ''}USER QUESTION:\n${message.slice(0, 1500)}`;
+    const prompt = `ATHLETE CONTEXT:\n${contextBlock}\n\n${priorMessages ? `RECENT CONVERSATION:\n${priorMessages}\n\n` : ''}USER QUESTION:\n${trimmedMessage.slice(0, 1500)}`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
@@ -94,8 +118,7 @@ STRICT SAFETY & ACCURACY RULES:
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'AI trainer error';
-    const status = msg.includes('GEMINI_API_KEY') ? 503 : 500;
-    res.status(status).json({ error: msg });
+    res.status(getAiErrorStatus(msg)).json({ error: msg });
   }
 });
 
@@ -128,7 +151,7 @@ ATHLETE PROFILE:
 ${JSON.stringify(profile ?? {})}
 
 SELF-REPORTED RECOVERY:
-Soreness (1-5): ${sorenessRating ?? 'Not reported'}, Energy (1-5): ${energyRating ?? 'Not reported'}`,
+Soreness (1-5): ${clampRating(sorenessRating)}, Energy (1-5): ${clampRating(energyRating)}`,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: 'application/json',
@@ -158,11 +181,11 @@ Soreness (1-5): ${sorenessRating ?? 'Not reported'}, Energy (1-5): ${energyRatin
       },
     });
 
-    const parsed = JSON.parse((response.text || '{}').trim());
+    const parsed = safeParseJson(response.text);
     res.json(parsed);
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Session analysis error';
-    res.status(500).json({ error: msg });
+    res.status(getAiErrorStatus(msg)).json({ error: msg });
   }
 });
 
@@ -202,11 +225,11 @@ ${String(sorenessNotes || 'None provided')}`,
       },
     });
 
-    const parsed = JSON.parse((response.text || '{}').trim());
+    const parsed = safeParseJson(response.text);
     res.json(parsed);
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Weekly report error';
-    res.status(500).json({ error: msg });
+    res.status(getAiErrorStatus(msg)).json({ error: msg });
   }
 });
 
@@ -242,12 +265,17 @@ ${JSON.stringify(Array.isArray(recentSessions) ? recentSessions.slice(0, 5) : []
       },
     });
 
-    const parsed = JSON.parse((response.text || '{}').trim());
+    const parsed = safeParseJson(response.text);
     res.json(parsed);
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Reschedule evaluation error';
-    res.status(500).json({ error: msg });
+    res.status(getAiErrorStatus(msg)).json({ error: msg });
   }
+});
+
+// Return JSON 404 for unknown API endpoints instead of SPA HTML fallback
+app.all('/api/*', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' });
 });
 
 async function startServer() {

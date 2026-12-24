@@ -27,17 +27,21 @@ interface AnatomicalPlateConfig {
   rightLabel: string;
   leftPhase: string;
   rightPhase: string;
+  singleHalf?: 'left' | 'right';
   anchors: MorphAnchor[];
 }
 
 const ANATOMICAL_PLATES: Record<
   | 'chest'
   | 'cable_fly'
+  | 'incline_db_fly'
   | 'push_ups'
+  | 'chest_dips'
   | 'back_pulldown'
   | 'back_row'
   | 'shoulders'
   | 'lateral_raise'
+  | 'front_raise'
   | 'face_pull'
   | 'reverse_fly'
   | 'biceps'
@@ -46,13 +50,20 @@ const ANATOMICAL_PLATES: Record<
   | 'triceps'
   | 'overhead_triceps'
   | 'squat'
+  | 'bulgarian_split_squat'
   | 'leg_press'
   | 'leg_extension'
   | 'hinge'
+  | 'good_morning'
+  | 'hip_thrust'
+  | 'glute_bridge'
   | 'leg_curl'
   | 'calves'
   | 'core'
-  | 'plank',
+  | 'ab_crunch'
+  | 'cable_woodchopper'
+  | 'plank'
+  | 'side_plank',
   AnatomicalPlateConfig
 > = {
   chest: {
@@ -114,6 +125,33 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.04, 0.10], b: [0.04, 0.10] },
     ],
   },
+  incline_db_fly: {
+    id: 'incline_db_fly',
+    title: 'Incline Bench Dumbbell Fly Mechanics',
+    imageSrc: '/src/assets/images/anim_incline_db_fly_1798121427537.jpg',
+    isLightBg: false,
+    leftLabel: 'Wide Bench Stretch',
+    rightLabel: 'Upper-Chest Squeeze',
+    leftPhase: 'Open Arms Wide on Incline Bench Stretching Upper Pecs',
+    rightPhase: 'Sweep Dumbbells Together Above Upper Chest',
+    anchors: [
+      // Moving dumbbells & elbows sweeping inward in wide fly arc
+      { a: [0.19, 0.28], b: [0.45, 0.16], arc: [-0.04, -0.05], weight: 1.7 },
+      { a: [0.30, 0.34], b: [0.36, 0.28], weight: 1.4 },
+      { a: [0.86, 0.30], b: [0.57, 0.16], arc: [0.04, -0.05], weight: 1.7 },
+      { a: [0.71, 0.38], b: [0.65, 0.28], weight: 1.4 },
+      // Pinned head, torso, legs, feet & incline bench
+      { a: [0.56, 0.24], b: [0.56, 0.24] },
+      { a: [0.52, 0.34], b: [0.52, 0.34] },
+      { a: [0.44, 0.44], b: [0.44, 0.44] },
+      { a: [0.36, 0.56], b: [0.36, 0.56] },
+      { a: [0.41, 0.68], b: [0.41, 0.68] },
+      { a: [0.15, 0.64], b: [0.15, 0.64] },
+      { a: [0.41, 0.92], b: [0.41, 0.92] },
+      { a: [0.14, 0.87], b: [0.14, 0.87] },
+      { a: [0.73, 0.72], b: [0.73, 0.72] },
+    ],
+  },
   push_ups: {
     id: 'push_ups',
     title: 'Bodyweight Push-Up Press Mechanics',
@@ -137,6 +175,31 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.40, 0.86], b: [0.40, 0.86] },
       { a: [0.84, 0.76], b: [0.85, 0.77] },
       { a: [0.91, 0.78], b: [0.92, 0.79] },
+    ],
+  },
+  chest_dips: {
+    id: 'chest_dips',
+    title: 'Forward-Leaning Chest Dips Mechanics',
+    imageSrc: '/src/assets/images/anim_chest_dips_1798121041712.jpg',
+    isLightBg: false,
+    leftLabel: 'Top Bar Support',
+    rightLabel: 'Forward-Lean Bottom',
+    leftPhase: 'Brace Shoulders Down & Lock Arms on Bars',
+    rightPhase: 'Lean Torso Forward & Lower Chest to Bar Level',
+    anchors: [
+      // Moving head, torso, shoulders & bent elbows
+      { a: [0.62, 0.11], b: [0.69, 0.25], weight: 1.5 },
+      { a: [0.57, 0.27], b: [0.59, 0.40], weight: 1.5 },
+      { a: [0.44, 0.24], b: [0.49, 0.32], weight: 1.4 },
+      { a: [0.39, 0.38], b: [0.33, 0.34], weight: 1.4 },
+      // Pinned hands on parallel bars, hips, lower legs & dip frame
+      { a: [0.39, 0.53], b: [0.39, 0.53] },
+      { a: [0.61, 0.52], b: [0.61, 0.52] },
+      { a: [0.44, 0.58], b: [0.44, 0.58] },
+      { a: [0.32, 0.87], b: [0.32, 0.87] },
+      { a: [0.22, 0.90], b: [0.22, 0.90] },
+      { a: [0.16, 0.65], b: [0.16, 0.65] },
+      { a: [0.84, 0.65], b: [0.84, 0.65] },
     ],
   },
   back_pulldown: {
@@ -235,6 +298,30 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.57, 0.70], b: [0.57, 0.70] },
       { a: [0.43, 0.92], b: [0.43, 0.92] },
       { a: [0.60, 0.90], b: [0.60, 0.90] },
+    ],
+  },
+  front_raise: {
+    id: 'front_raise',
+    title: 'Anterior Deltoid Front Raise Mechanics',
+    imageSrc: '/src/assets/images/anim_front_raise_1798121045051.jpg',
+    isLightBg: false,
+    leftLabel: 'Arms Lowered Start',
+    rightLabel: 'Forward Shoulder Raise',
+    leftPhase: 'Control Dumbbells Down in Front of Thighs',
+    rightPhase: 'Raise Straight Forward to Shoulder Height',
+    anchors: [
+      // Moving dumbbells & elbows raising forward
+      { a: [0.42, 0.54], b: [0.69, 0.22], arc: [0.08, 0.03], weight: 1.7 },
+      { a: [0.66, 0.53], b: [0.83, 0.22], arc: [0.07, 0.02], weight: 1.6 },
+      { a: [0.37, 0.39], b: [0.54, 0.24], weight: 1.4 },
+      // Pinned standing posture
+      { a: [0.50, 0.11], b: [0.50, 0.11] },
+      { a: [0.50, 0.29], b: [0.50, 0.29] },
+      { a: [0.50, 0.51], b: [0.50, 0.51] },
+      { a: [0.46, 0.73], b: [0.46, 0.73] },
+      { a: [0.56, 0.73], b: [0.56, 0.73] },
+      { a: [0.43, 0.92], b: [0.43, 0.92] },
+      { a: [0.62, 0.92], b: [0.62, 0.92] },
     ],
   },
   biceps: {
@@ -336,6 +423,30 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.86, 0.88], b: [0.86, 0.88] },
     ],
   },
+  bulgarian_split_squat: {
+    id: 'bulgarian_split_squat',
+    title: 'Rear-Foot-Elevated Bulgarian Split Squat Mechanics',
+    imageSrc: '/src/assets/images/anim_bulgarian_split_squat_1798121044115.jpg',
+    isLightBg: false,
+    leftLabel: 'Top Split Stance',
+    rightLabel: 'Deep Lunge Depth',
+    leftPhase: 'Brace Upright With Rear Foot Elevated on Bench',
+    rightPhase: 'Lower Back Knee Down & Drive Through Front Heel',
+    anchors: [
+      // Moving head, torso, hips, front knee & dumbbells
+      { a: [0.35, 0.12], b: [0.39, 0.30], weight: 1.5 },
+      { a: [0.36, 0.28], b: [0.41, 0.45], weight: 1.4 },
+      { a: [0.39, 0.46], b: [0.44, 0.61], weight: 1.4 },
+      { a: [0.33, 0.63], b: [0.25, 0.66], weight: 1.4 },
+      { a: [0.30, 0.53], b: [0.33, 0.72], weight: 1.5 },
+      { a: [0.45, 0.53], b: [0.50, 0.72], weight: 1.5 },
+      // Pinned front foot, rear foot on bench & bench frame
+      { a: [0.35, 0.93], b: [0.29, 0.93] },
+      { a: [0.70, 0.67], b: [0.74, 0.67] },
+      { a: [0.68, 0.84], b: [0.68, 0.84] },
+      { a: [0.85, 0.84], b: [0.85, 0.84] },
+    ],
+  },
   hinge: {
     id: 'hinge',
     title: 'Posterior Chain Hinge, Hamstring & Glute Mechanics',
@@ -356,6 +467,82 @@ const ANATOMICAL_PLATES: Record<
       // Pinned feet
       { a: [0.43, 0.90], b: [0.43, 0.90] },
       { a: [0.58, 0.85], b: [0.58, 0.85] },
+    ],
+  },
+  good_morning: {
+    id: 'good_morning',
+    title: 'Barbell Good Morning Hip Hinge Mechanics',
+    imageSrc: '/src/assets/images/anim_good_morning_1798121430260.jpg',
+    isLightBg: false,
+    leftLabel: 'Standing Bar Setup',
+    rightLabel: 'Forward Hip Hinge',
+    leftPhase: 'Lock Barbell Across Upper Back & Brace Neutral Spine',
+    rightPhase: 'Push Hips Far Back Hinging Torso Forward ~50°',
+    anchors: [
+      // Moving head, barbell across upper back, elbows, torso & hips
+      { a: [0.56, 0.10], b: [0.67, 0.27], weight: 1.5 },
+      { a: [0.52, 0.19], b: [0.56, 0.28], weight: 1.5 },
+      { a: [0.31, 0.21], b: [0.40, 0.30], weight: 1.4 },
+      { a: [0.70, 0.17], b: [0.70, 0.26], weight: 1.4 },
+      { a: [0.40, 0.30], b: [0.47, 0.38], weight: 1.3 },
+      { a: [0.46, 0.39], b: [0.42, 0.42], weight: 1.3 },
+      { a: [0.44, 0.49], b: [0.34, 0.49], weight: 1.4 },
+      // Pinned knees, calves & planted feet
+      { a: [0.46, 0.69], b: [0.46, 0.69] },
+      { a: [0.44, 0.81], b: [0.44, 0.81] },
+      { a: [0.52, 0.93], b: [0.52, 0.93] },
+      { a: [0.45, 0.89], b: [0.45, 0.89] },
+    ],
+  },
+  hip_thrust: {
+    id: 'hip_thrust',
+    title: 'Bench-Supported Barbell Hip Thrust Mechanics',
+    imageSrc: '/src/assets/images/anim_hip_thrust_dual_1798121431758.jpg',
+    isLightBg: false,
+    leftLabel: 'Controlled Lowering',
+    rightLabel: 'Peak Glute Lockout',
+    leftPhase: 'Hinge Hips Down Keeping Chin Tucked',
+    rightPhase: 'Drive Through Heels & Squeeze Glutes at Top',
+    anchors: [
+      // Moving barbell, plates, hips, glutes & mid thighs
+      { a: [0.59, 0.47], b: [0.59, 0.39], weight: 1.6 },
+      { a: [0.57, 0.42], b: [0.57, 0.36], weight: 1.3 },
+      { a: [0.54, 0.54], b: [0.54, 0.48], weight: 1.6 },
+      { a: [0.67, 0.52], b: [0.67, 0.47], weight: 1.5 },
+      { a: [0.41, 0.46], b: [0.41, 0.44], weight: 1.2 },
+      // Pinned bench, head, shoulders, knees, shins & feet
+      { a: [0.16, 0.34], b: [0.16, 0.34] },
+      { a: [0.26, 0.51], b: [0.26, 0.51] },
+      { a: [0.20, 0.79], b: [0.20, 0.79] },
+      { a: [0.35, 0.71], b: [0.35, 0.71] },
+      { a: [0.78, 0.49], b: [0.78, 0.49] },
+      { a: [0.79, 0.64], b: [0.79, 0.64] },
+      { a: [0.83, 0.77], b: [0.83, 0.77] },
+    ],
+  },
+  glute_bridge: {
+    id: 'glute_bridge',
+    title: 'Supine Floor Glute Bridge Mechanics',
+    imageSrc: '/src/assets/images/anim_glute_bridge_1798121044114.jpg',
+    isLightBg: false,
+    leftLabel: 'Hips Down Setup',
+    rightLabel: 'Peak Bridge Extension',
+    leftPhase: 'Rest Hips Lightly on Mat With Feet Planted',
+    rightPhase: 'Drive Through Heels & Squeeze Glutes High',
+    anchors: [
+      // Moving hips, mid thigh, lower abs & slight knee line
+      { a: [0.45, 0.61], b: [0.48, 0.47], weight: 1.7 },
+      { a: [0.34, 0.49], b: [0.35, 0.40], weight: 1.5 },
+      { a: [0.57, 0.57], b: [0.58, 0.49], weight: 1.5 },
+      { a: [0.25, 0.36], b: [0.26, 0.35], weight: 1.1 },
+      // Pinned feet, hands, shoulders, head & floor mat
+      { a: [0.11, 0.65], b: [0.11, 0.65] },
+      { a: [0.19, 0.63], b: [0.19, 0.63] },
+      { a: [0.39, 0.67], b: [0.39, 0.67] },
+      { a: [0.67, 0.63], b: [0.67, 0.63] },
+      { a: [0.86, 0.57], b: [0.86, 0.57] },
+      { a: [0.10, 0.74], b: [0.10, 0.74] },
+      { a: [0.89, 0.74], b: [0.89, 0.74] },
     ],
   },
   leg_curl: {
@@ -426,6 +613,56 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.22, 0.65], b: [0.22, 0.65] },
     ],
   },
+  ab_crunch: {
+    id: 'ab_crunch',
+    title: 'Conventional Floor Abdominal Crunch Mechanics',
+    imageSrc: '/src/assets/images/anim_ab_crunch_1798121431055.jpg',
+    isLightBg: false,
+    leftLabel: 'Shoulders Down Setup',
+    rightLabel: 'Peak Ribcage Crunch',
+    leftPhase: 'Rest Upper Back Lightly on Mat & Brace Core',
+    rightPhase: 'Curl Shoulders & Ribcage Up Squeezing Six-Pack Abs',
+    anchors: [
+      // Moving head, hands, elbows, upper chest & upper abs
+      { a: [0.85, 0.41], b: [0.82, 0.29], weight: 1.6 },
+      { a: [0.83, 0.44], b: [0.80, 0.33], weight: 1.5 },
+      { a: [0.80, 0.48], b: [0.78, 0.40], weight: 1.4 },
+      { a: [0.72, 0.39], b: [0.71, 0.35], weight: 1.4 },
+      { a: [0.62, 0.38], b: [0.62, 0.37], weight: 1.1 },
+      // Pinned pelvis, knees, feet & mat
+      { a: [0.45, 0.42], b: [0.45, 0.42] },
+      { a: [0.31, 0.26], b: [0.31, 0.26] },
+      { a: [0.16, 0.46], b: [0.16, 0.46] },
+      { a: [0.06, 0.50], b: [0.06, 0.50] },
+      { a: [0.93, 0.50], b: [0.93, 0.50] },
+    ],
+  },
+  cable_woodchopper: {
+    id: 'cable_woodchopper',
+    title: 'High-to-Low Rotational Cable Woodchopper',
+    imageSrc: '/src/assets/images/anim_cable_woodchopper_1798121043681.jpg',
+    isLightBg: false,
+    leftLabel: 'High Start Reach',
+    rightLabel: 'Diagonal Chop Finish',
+    leftPhase: 'Brace Hips & Reach Handle High Across Shoulder',
+    rightPhase: 'Rotate Ribcage Diagonally Down Through Obliques',
+    anchors: [
+      // Moving pulley shuttle, hands/handle, elbows & upper torso twist
+      { a: [0.24, 0.19], b: [0.24, 0.76], weight: 1.4 },
+      { a: [0.80, 0.09], b: [0.77, 0.62], arc: [0.08, 0.0], weight: 1.7 },
+      { a: [0.69, 0.23], b: [0.69, 0.48], weight: 1.5 },
+      { a: [0.57, 0.27], b: [0.57, 0.31], weight: 1.2 },
+      { a: [0.58, 0.17], b: [0.60, 0.19], weight: 1.1 },
+      // Pinned cable tower, hips, legs & feet
+      { a: [0.08, 0.10], b: [0.08, 0.10] },
+      { a: [0.08, 0.88], b: [0.08, 0.88] },
+      { a: [0.55, 0.52], b: [0.55, 0.52] },
+      { a: [0.55, 0.72], b: [0.55, 0.72] },
+      { a: [0.71, 0.72], b: [0.71, 0.72] },
+      { a: [0.47, 0.92], b: [0.47, 0.92] },
+      { a: [0.74, 0.92], b: [0.74, 0.92] },
+    ],
+  },
   plank: {
     id: 'plank',
     title: 'Isometric Core Brace & Plank Mechanics',
@@ -445,6 +682,29 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.38, 0.86], b: [0.38, 0.86] },
       { a: [0.73, 0.72], b: [0.73, 0.72] },
       { a: [0.85, 0.77], b: [0.85, 0.77] },
+    ],
+  },
+  side_plank: {
+    id: 'side_plank',
+    title: 'Lateral Isometric Side Plank Mechanics',
+    imageSrc: '/src/assets/images/anim_side_plank_clean.jpg',
+    isLightBg: false,
+    leftLabel: 'Aligned Setup',
+    rightLabel: 'Peak Oblique Hold',
+    leftPhase: 'Stack Supporting Elbow & Align Body Straight',
+    rightPhase: 'Lift Hips High & Brace Lateral Obliques Firmly',
+    anchors: [
+      // Subtle isometric lateral elevation while green obliques brighten cleanly
+      { a: [0.40, 0.54], b: [0.40, 0.53], weight: 1.1 },
+      { a: [0.47, 0.59], b: [0.47, 0.58], weight: 1.1 },
+      { a: [0.47, 0.55], b: [0.47, 0.54], weight: 1.1 },
+      { a: [0.15, 0.47], b: [0.15, 0.47] },
+      { a: [0.31, 0.40], b: [0.31, 0.40] },
+      { a: [0.21, 0.71], b: [0.21, 0.71] },
+      { a: [0.66, 0.63], b: [0.66, 0.63] },
+      { a: [0.87, 0.68], b: [0.87, 0.68] },
+      { a: [0.06, 0.74], b: [0.06, 0.74] },
+      { a: [0.93, 0.74], b: [0.93, 0.74] },
     ],
   },
   face_pull: {
@@ -614,11 +874,15 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'cable_fly_low_high':
     case 'cable_fly_mid':
     case 'cable_fly_high_low':
-      return ANATOMICAL_PLATES.cable_fly;
+      return exercise.id === 'incline_dumbbell_fly'
+        ? ANATOMICAL_PLATES.incline_db_fly
+        : ANATOMICAL_PLATES.cable_fly;
 
     case 'push_ups':
-    case 'chest_dips':
       return ANATOMICAL_PLATES.push_ups;
+
+    case 'chest_dips':
+      return ANATOMICAL_PLATES.chest_dips;
 
     case 'lat_pulldown':
     case 'pull_ups':
@@ -648,7 +912,9 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.shoulders;
 
     case 'lateral_raise':
-      return ANATOMICAL_PLATES.lateral_raise;
+      return exercise.id === 'dumbbell_front_raises'
+        ? ANATOMICAL_PLATES.front_raise
+        : ANATOMICAL_PLATES.lateral_raise;
 
     case 'bicep_curl':
     case 'hammer_curl':
@@ -676,7 +942,9 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.triceps;
 
     case 'squat':
-      return ANATOMICAL_PLATES.squat;
+      return exercise.id === 'bulgarian_split_squats'
+        ? ANATOMICAL_PLATES.bulgarian_split_squat
+        : ANATOMICAL_PLATES.squat;
 
     case 'leg_press':
       return ANATOMICAL_PLATES.leg_press;
@@ -688,7 +956,14 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.leg_curl;
 
     case 'rdl':
+      return exercise.id === 'good_mornings'
+        ? ANATOMICAL_PLATES.good_morning
+        : ANATOMICAL_PLATES.hinge;
+
     case 'hip_thrust':
+      if (exercise.id === 'glute_bridges') return ANATOMICAL_PLATES.glute_bridge;
+      return ANATOMICAL_PLATES.hip_thrust;
+
     case 'back_extension':
       return ANATOMICAL_PLATES.hinge;
 
@@ -697,11 +972,21 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.calves;
 
     case 'plank':
-    case 'side_plank':
       return ANATOMICAL_PLATES.plank;
 
+    case 'side_plank':
+      return ANATOMICAL_PLATES.side_plank;
+
     case 'cable_crunch':
+      return exercise.id === 'cable_woodchoppers'
+        ? ANATOMICAL_PLATES.cable_woodchopper
+        : ANATOMICAL_PLATES.core;
+
     case 'reverse_crunch':
+      return exercise.id === 'controlled_abdominal_crunches'
+        ? ANATOMICAL_PLATES.ab_crunch
+        : ANATOMICAL_PLATES.core;
+
     case 'dead_bug':
       return ANATOMICAL_PLATES.core;
   }
@@ -845,8 +1130,27 @@ export const ExerciseMotionPlayer: React.FC<ExerciseMotionPlayerProps> = ({ exer
                 alt={`${exercise.name} continuous anatomical demonstration`}
                 anchors={plate.anchors}
                 progress={motion.progress}
+                singleHalf={plate.singleHalf}
                 className="rounded-lg"
               />
+            </div>
+          ) : plate.singleHalf ? (
+            /* Single-half clean reference crop (never displays artifacted opposite half) */
+            <div
+              className={`relative aspect-[8/9] overflow-hidden rounded-lg border-2 border-green-500/50 ${
+                expanded ? 'h-[380px] sm:h-[420px]' : 'h-full max-h-[320px]'
+              }`}
+            >
+              <img
+                src={plate.imageSrc}
+                alt={`${exercise.name} anatomical reference`}
+                referrerPolicy="no-referrer"
+                style={{ left: plate.singleHalf === 'right' ? '-102%' : '0%' }}
+                className="absolute top-0 h-full w-[202%] max-w-none object-cover select-none pointer-events-none"
+              />
+              <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-[#0D1219]/90 px-2 py-0.5 text-[10px] font-semibold text-green-300 border border-green-500/30">
+                {motion.activeHalf === 'left' ? `1. ${plate.leftLabel}` : `2. ${plate.rightLabel}`}
+              </span>
             </div>
           ) : (
             /* Dual-Pose Side-by-Side Reference Sheet */

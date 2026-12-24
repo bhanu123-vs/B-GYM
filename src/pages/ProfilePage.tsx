@@ -71,10 +71,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 }) => {
   const [form, setForm] = useState<UserProfile>(profile);
   const [saving, setSaving] = useState(false);
-  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [saveMsg, setSaveMsg] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
   const [newWeight, setNewWeight] = useState<string>(String(profile.weightKg));
   const [weightNote, setWeightNote] = useState<string>('');
+  const [weightError, setWeightError] = useState<string | null>(null);
   const [loggingWeight, setLoggingWeight] = useState(false);
 
   useEffect(() => {
@@ -95,11 +96,17 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (form.displayName.trim().length < 1 || form.displayName.trim().length > 80) {
+      setSaveMsg({ text: 'Please enter a name between 1 and 80 characters.', tone: 'err' });
+      return;
+    }
     setSaving(true);
     setSaveMsg(null);
     try {
       await onSaveProfile(form);
-      setSaveMsg('Profile updated.');
+      setSaveMsg({ text: 'Profile updated.', tone: 'ok' });
+    } catch {
+      setSaveMsg({ text: 'Saved locally — cloud sync reported an error above.', tone: 'err' });
     } finally {
       setSaving(false);
     }
@@ -108,7 +115,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const handleLogWeight = async (e: React.FormEvent) => {
     e.preventDefault();
     const val = parseFloat(newWeight);
-    if (!Number.isFinite(val) || val < 25 || val > 300) return;
+    if (!Number.isFinite(val) || val < 25 || val > 300) {
+      setWeightError('Enter a body weight between 25 and 300 kg.');
+      return;
+    }
+    setWeightError(null);
     setLoggingWeight(true);
     try {
       await onAddWeightLog(val, weightNote.trim(), clock.istDateIso);
@@ -416,7 +427,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-2">
-            <span className="text-xs text-emerald-400">{saveMsg}</span>
+            <span
+              className={`text-xs ${
+                saveMsg?.tone === 'err' ? 'text-amber-400' : 'text-emerald-400'
+              }`}
+            >
+              {saveMsg?.text}
+            </span>
             <button
               type="submit"
               disabled={saving}
@@ -456,6 +473,9 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                 className="rounded-lg border border-slate-700 bg-[#090D13] px-3 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
               />
             </div>
+            {weightError && (
+              <p className="text-xs text-amber-400">{weightError}</p>
+            )}
             <button
               type="submit"
               disabled={loggingWeight}

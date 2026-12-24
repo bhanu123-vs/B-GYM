@@ -17,6 +17,8 @@ interface MorphMotionCanvasProps {
   anchors: MorphAnchor[];
   /** 0 = Left half Start Pose, 1 = Right half End Pose */
   progress: number;
+  /** Optional: render & animate only one half cleanly (avoids mirrored/artifact secondary halves) */
+  singleHalf?: 'left' | 'right';
   className?: string;
 }
 
@@ -221,10 +223,12 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
   alt,
   anchors,
   progress,
+  singleHalf,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [fallback, setFallback] = useState(false);
+  const glFailedRef = useRef(false);
 
   const glStateRef = useRef<{
     gl: WebGL2RenderingContext;
@@ -237,11 +241,14 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
     uArcLoc: WebGLUniformLocation | null;
     uAlphaLoc: WebGLUniformLocation | null;
     texReady: boolean;
+    singleHalf?: 'left' | 'right';
     draw: (p: number) => void;
   } | null>(null);
 
   const progressRef = useRef(progress);
   progressRef.current = progress;
+  const singleHalfRef = useRef(singleHalf);
+  singleHalfRef.current = singleHalf;
 
   // Initialize WebGL2 pipeline once
   useEffect(() => {
@@ -249,9 +256,17 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
     if (!canvas) return;
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
     if (!gl) {
+      glFailedRef.current = true;
       setFallback(true);
       return;
     }
+
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      glFailedRef.current = true;
+      setFallback(true);
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
 
     let program: WebGLProgram;
     try {
@@ -267,8 +282,11 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
         throw new Error('Program link failed');
       }
     } catch {
+      glFailedRef.current = true;
       setFallback(true);
-      return;
+      return () => {
+        canvas.removeEventListener('webglcontextlost', handleContextLost);
+      };
     }
 
     const tex = gl.createTexture()!;
@@ -305,15 +323,17 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
 
       const arcWeight = Math.sin(p * Math.PI);
 
+      const activeSingle = singleHalfRef.current;
+
       // Pass A: Left Pose warped forward by p
-      gl.bindVertexArray(vaoA);
+      gl.bindVertexArray(activeSingle === 'right' ? vaoB : vaoA);
       gl.uniform1f(uWarpLoc, p);
       gl.uniform1f(uArcLoc, arcWeight);
       gl.uniform1f(uAlphaLoc, 1.0);
       gl.drawElements(gl.TRIANGLES, st.indexCount, gl.UNSIGNED_SHORT, 0);
 
       // Pass B: Right Pose warped backward by (1 - p), blended by alpha = p
-      if (p > 0.001) {
+      if (!activeSingle && p > 0.001) {
         gl.bindVertexArray(vaoB);
         gl.uniform1f(uWarpLoc, 1.0 - p);
         gl.uniform1f(uArcLoc, arcWeight);
@@ -344,6 +364,7 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
 
     return () => {
       ro.disconnect();
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
       gl.deleteVertexArray(vaoA);
       gl.deleteVertexArray(vaoB);
       gl.deleteTexture(tex);
@@ -354,11 +375,15 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
 
   // Upload new plate texture + rebuild warped mesh buffers whenever exercise plate changes
   useEffect(() => {
+    if (!glFailedRef.current) {
+      setFallback(false);
+    }
     const st = glStateRef.current;
     if (!st) return;
     const { gl, program, tex, vaoA, vaoB } = st;
 
     st.texReady = false;
+    st.singleHalf = singleHalf;
     const grid = buildWarpedGrid(anchors);
     st.indexCount = grid.indices.length;
 
@@ -413,7 +438,7 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
       cancelled = true;
       createdBufs.forEach((b) => gl.deleteBuffer(b));
     };
-  }, [imageSrc, anchors]);
+  }, [imageSrc, anchors, singleHalf]);
 
   // Redraw frame smoothly whenever animation progress updates
   useEffect(() => {
@@ -421,13 +446,14 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
   }, [progress]);
 
   if (fallback) {
+    const showRight = singleHalf === 'right' || (!singleHalf && progress >= 0.5);
     return (
       <div className={`relative overflow-hidden ${className}`}>
         <img
           src={imageSrc}
           alt={alt}
           referrerPolicy="no-referrer"
-          style={{ left: progress < 0.5 ? '0%' : '-102%' }}
+          style={{ left: showRight ? '-102%' : '0%' }}
           className="absolute top-0 h-full w-[202%] max-w-none object-cover select-none pointer-events-none"
         />
       </div>

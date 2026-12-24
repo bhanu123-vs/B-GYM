@@ -98,7 +98,7 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
         activeExercise,
         recoveryFeedback: recoveryFeedback.trim() || undefined,
       });
-      setMessages([...nextHistory, { role: 'assistant', text: res.reply }]);
+      setMessages((prev) => [...prev, { role: 'assistant', text: res.reply }]);
     } catch (err) {
       setChatError(err instanceof Error ? err.message : 'Unable to reach AI Trainer.');
     } finally {
@@ -110,8 +110,10 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
     setIsLoadingReport(true);
     setReportError(null);
     try {
+      const cutoffDate = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+      const recentWeekSessions = sessions.filter((s) => s.dateIso >= cutoffDate);
       const report = await fetchWeeklyAIReport({
-        weekSessions: sessions.slice(0, 7),
+        weekSessions: recentWeekSessions,
         profile,
         sorenessNotes: recoveryFeedback.trim() || 'No soreness notes entered.',
       });
@@ -208,7 +210,7 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
             <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3.5 space-y-1.5">
               <div className="font-semibold text-slate-200">Key Improvements</div>
               <ul className="space-y-1 text-slate-300 list-disc pl-4">
-                {weeklyReport.keyImprovements.map((item, idx) => (
+                {(weeklyReport.keyImprovements || []).map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>
@@ -216,7 +218,7 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
             <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3.5 space-y-1.5">
               <div className="font-semibold text-cyan-300">Next Week Adjustments</div>
               <ul className="space-y-1 text-slate-300 list-disc pl-4">
-                {weeklyReport.nextWeekAdjustments.map((item, idx) => (
+                {(weeklyReport.nextWeekAdjustments || []).map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
               </ul>

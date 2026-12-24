@@ -222,17 +222,28 @@ function BGymAppShell() {
   const [syncSuccessToast, setSyncSuccessToast] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
+  const refreshSeqRef = React.useRef(0);
+  const pendingSignUpNameRef = React.useRef<string | null>(null);
+
   const refreshData = useCallback(async (uid?: string | null) => {
+    const seq = ++refreshSeqRef.current;
     if (uid) setCloudSyncing(true);
     try {
       const data = await loadAllUserData(uid);
-      setProfile(data.profile);
+      if (seq !== refreshSeqRef.current) return;
+      const pendingName = pendingSignUpNameRef.current;
+      setProfile(
+        pendingName && !uid
+          ? { ...data.profile, displayName: pendingName }
+          : data.profile
+      );
       setSessions(data.sessions);
       setWeightLogs(data.weightLogs);
       setAchievements(data.achievements);
       setAiRecommendations(data.aiRecommendations);
       setScheduleOverrides(data.scheduleOverrides);
     } catch (err) {
+      if (seq !== refreshSeqRef.current) return;
       let msg = err instanceof Error ? err.message : 'Cloud sync could not be loaded.';
       try {
         const parsed = JSON.parse(msg) as { error?: string; path?: string };
@@ -244,7 +255,9 @@ function BGymAppShell() {
       }
       setAuthNotice(msg);
     } finally {
-      setCloudSyncing(false);
+      if (seq === refreshSeqRef.current) {
+        setCloudSyncing(false);
+      }
     }
   }, []);
 
@@ -311,12 +324,13 @@ function BGymAppShell() {
   };
 
   const handleSaveProfile = async (updated: UserProfile) => {
+    setProfile(updated);
     try {
       const saved = await saveUserProfile(updated, authUser?.uid);
       setProfile(saved);
     } catch (err) {
       setAuthNotice(formatCloudError(err));
-      await refreshData(null);
+      throw err;
     }
   };
 
@@ -369,7 +383,11 @@ function BGymAppShell() {
         }
       }
       if (newlySaved.length > 0) {
-        setAchievements((prev) => [...prev, ...newlySaved]);
+        setAchievements((prev) => {
+          const seen = new Set(prev.map((a) => a.achievementKey));
+          const uniqueNew = newlySaved.filter((a) => !seen.has(a.achievementKey));
+          return [...prev, ...uniqueNew];
+        });
         const bonusPts = newlySaved.length * 100;
         const ptsSummary =
           earnedPts > 0
@@ -481,6 +499,7 @@ function BGymAppShell() {
       const credential = await signInWithPopup(auth, googleProvider);
       if (credential.user && !credential.user.emailVerified) {
         setPendingVerifyEmail(credential.user.email);
+        setAuthModalMode('verify');
         setAuthNotice(
           'Your signed-in Google account email is not verified. Cloud sync requires a verified email address.'
         );
@@ -538,13 +557,16 @@ function BGymAppShell() {
     setAuthNotice(null);
     setAuthBusy('signing-in');
     try {
+      pendingSignUpNameRef.current = fullName;
       const credential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(credential.user, { displayName: fullName });
       await sendEmailVerification(credential.user);
       setPendingVerifyEmail(credential.user.email);
-      setProfile((prev) => ({ ...prev, displayName: fullName }));
+      const updated = await saveUserProfile({ ...profile, displayName: fullName }, null);
+      setProfile(updated);
       return 'verify-sent';
     } catch (err) {
+      pendingSignUpNameRef.current = null;
       setAuthNotice(formatFirebaseAuthError(err));
       return 'error';
     } finally {
@@ -618,11 +640,19 @@ function BGymAppShell() {
     setAuthNotice(null);
     setAuthBusy('signing-out');
     try {
-      await signOut(auth);
+      refreshSeqRef.current += 1;
+      pendingSignUpNameRef.current = null;
       clearUserCacheOnSignOut();
+      await signOut(auth);
+      setAuthUser(null);
       setPendingVerifyEmail(null);
       setSyncSuccessToast(null);
-      await refreshData(null);
+      setProfile(DEFAULT_PROFILE);
+      setSessions([]);
+      setWeightLogs([]);
+      setAchievements([]);
+      setAiRecommendations([]);
+      setScheduleOverrides([]);
     } catch (err) {
       setAuthNotice(formatFirebaseAuthError(err));
     } finally {

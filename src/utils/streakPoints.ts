@@ -115,6 +115,9 @@ function basePointsForSession(session: WorkoutSession): {
     return { sessionPts: 0, setPts: 0, completedSets: 0 };
   }
   const completedSets = countCompletedSets(session);
+  if (completedSets === 0 && session.status !== 'completed') {
+    return { sessionPts: 0, setPts: 0, completedSets: 0 };
+  }
   const sessionPts =
     session.status === 'completed'
       ? POINTS_CONFIG.completedSession
@@ -324,7 +327,7 @@ export function calculateStreakPoints(
 
   const todayCompleted = bestSessionByDate.has(todayIso);
   const todayEarnedPoints = pointsAtDate.get(todayIso) ?? 0;
-  const nextStreakDay = todayCompleted ? currentStreakDays + 1 : currentStreakDays + 1;
+  const nextStreakDay = currentStreakDays + 1;
   const nextStreakBonus = Math.min(
     POINTS_CONFIG.streakBonusCapPerDay,
     nextStreakDay * POINTS_CONFIG.perStreakDayBonus

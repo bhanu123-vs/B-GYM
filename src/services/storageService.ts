@@ -91,6 +91,22 @@ export function sanitizeId(input: string): string {
   return input.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128) || 'item';
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export function hasSeenWelcome(): boolean {
   return localStorage.getItem(LOCAL_KEYS.welcomeSeen) === 'true';
 }
@@ -257,6 +273,8 @@ export async function loadAllUserData(uid?: string | null): Promise<{
         createdAt:
           typeof data.createdAt?.toDate === 'function'
             ? data.createdAt.toDate().toISOString()
+            : typeof data.dateIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.dateIso)
+            ? `${data.dateIso}T00:00:00.000Z`
             : new Date().toISOString(),
       };
     });
@@ -268,9 +286,13 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const existingSessionIds = new Set(sessions.map((s) => s.id));
   for (const localSess of localSessions) {
     if (localSess.userId === 'local-athlete' && !existingSessionIds.has(sanitizeId(localSess.id))) {
-      const migrated = await saveWorkoutSession(localSess, uid);
-      sessions.push(migrated);
-      existingSessionIds.add(migrated.id);
+      try {
+        const migrated = await saveWorkoutSession(localSess, uid);
+        sessions.push(migrated);
+        existingSessionIds.add(migrated.id);
+      } catch (err) {
+        console.warn('Skipped local session migration:', err);
+      }
     }
   }
   sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -302,9 +324,13 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const existingWeightIds = new Set(weightLogs.map((w) => w.id));
   for (const localLog of localWeightLogs) {
     if (localLog.userId === 'local-athlete' && !existingWeightIds.has(sanitizeId(localLog.id))) {
-      const migrated = await addBodyWeightLog(localLog, uid);
-      weightLogs.push(migrated);
-      existingWeightIds.add(migrated.id);
+      try {
+        const migrated = await addBodyWeightLog(localLog, uid);
+        weightLogs.push(migrated);
+        existingWeightIds.add(migrated.id);
+      } catch (err) {
+        console.warn('Skipped local weight log migration:', err);
+      }
     }
   }
   weightLogs.sort((a, b) => a.dateIso.localeCompare(b.dateIso));
@@ -336,9 +362,13 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const existingAchKeys = new Set(achievements.map((a) => a.achievementKey));
   for (const localAch of localAchievements) {
     if (localAch.userId === 'local-athlete' && !existingAchKeys.has(localAch.achievementKey)) {
-      const migrated = await saveAchievement(localAch, uid);
-      achievements.push(migrated);
-      existingAchKeys.add(migrated.achievementKey);
+      try {
+        const migrated = await saveAchievement(localAch, uid);
+        achievements.push(migrated);
+        existingAchKeys.add(migrated.achievementKey);
+      } catch (err) {
+        console.warn('Skipped local achievement migration:', err);
+      }
     }
   }
   writeLocal(LOCAL_KEYS.achievements, achievements);
@@ -369,9 +399,13 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const existingRecIds = new Set(aiRecommendations.map((r) => r.id));
   for (const localRec of localAiRecs) {
     if (localRec.userId === 'local-athlete' && !existingRecIds.has(sanitizeId(localRec.id))) {
-      const migrated = await saveAIRecommendation(localRec, uid);
-      aiRecommendations.push(migrated);
-      existingRecIds.add(migrated.id);
+      try {
+        const migrated = await saveAIRecommendation(localRec, uid);
+        aiRecommendations.push(migrated);
+        existingRecIds.add(migrated.id);
+      } catch (err) {
+        console.warn('Skipped local AI recommendation migration:', err);
+      }
     }
   }
   aiRecommendations.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -403,9 +437,13 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const existingOvIds = new Set(scheduleOverrides.map((o) => o.id));
   for (const localOv of localOverrides) {
     if (localOv.userId === 'local-athlete' && !existingOvIds.has(sanitizeId(localOv.id))) {
-      const migrated = await saveScheduleOverride(localOv, uid);
-      scheduleOverrides.push(migrated);
-      existingOvIds.add(migrated.id);
+      try {
+        const migrated = await saveScheduleOverride(localOv, uid);
+        scheduleOverrides.push(migrated);
+        existingOvIds.add(migrated.id);
+      } catch (err) {
+        console.warn('Skipped local schedule override migration:', err);
+      }
     }
   }
   writeLocal(LOCAL_KEYS.overrides, scheduleOverrides.slice(0, 50));
@@ -549,12 +587,18 @@ export async function saveWorkoutSession(
     totalReps: clamp(session.totalReps, 0, 2000),
     totalVolumeKg: clamp(session.totalVolumeKg, 0, 200000),
     notes: (session.notes || '').slice(0, 1000),
-    exercises: (Array.isArray(session.exercises) ? session.exercises : []).slice(0, 10),
-    replacements: (Array.isArray(session.replacements) ? session.replacements : []).slice(0, 10),
+    exercises: stripUndefinedDeep(
+      (Array.isArray(session.exercises) ? session.exercises : []).slice(0, 10)
+    ),
+    replacements: stripUndefinedDeep(
+      (Array.isArray(session.replacements) ? session.replacements : []).slice(0, 10)
+    ),
   };
 
   const existing = readLocal<WorkoutSession[]>(LOCAL_KEYS.sessions, []);
-  const updated = [cleanSession, ...existing.filter((s) => s.id !== cleanId)];
+  const updated = [cleanSession, ...existing.filter((s) => s.id !== cleanId)].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
   writeLocal(LOCAL_KEYS.sessions, updated);
 
   if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {

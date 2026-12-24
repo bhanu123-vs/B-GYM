@@ -256,15 +256,22 @@ export const WeeklyCalendarPage: React.FC<WeeklyCalendarPageProps> = ({
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    const suggestedCard = weekCards.find(
+                      (c) => c.day.toLowerCase() === (advice.data.suggestedTargetDay || '').toLowerCase()
+                    );
+                    const targetDateIso =
+                      advice.data.recommendedAction === 'reschedule'
+                        ? suggestedCard?.dateIso || clock.istDateIso
+                        : advice.missedDateIso;
                     void handleApplyOverride(
                       advice.missedDay,
                       advice.missedDateIso,
                       advice.data.recommendedAction === 'reschedule' ? 'rescheduled' : 'skipped',
-                      clock.istDateIso,
+                      targetDateIso,
                       advice.data.recoveryReasoning
-                    )
-                  }
+                    );
+                  }}
                   className="rounded-lg bg-emerald-500 px-3.5 py-1.5 font-bold text-slate-950 hover:bg-emerald-400 cursor-pointer"
                 >
                   Confirm & Record Adjustment
