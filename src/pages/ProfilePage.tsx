@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
   Check,
   Cloud,
+  Flame,
+  Loader2,
   Lock,
   LogIn,
   LogOut,
@@ -20,14 +23,21 @@ import {
 } from '../types';
 import { ACHIEVEMENT_DEFINITIONS } from '../data/weeklyProgram';
 import { ServerClockState } from '../hooks/useServerTime';
+import { StreakPointsSummary } from '../utils/streakPoints';
 
 interface ProfilePageProps {
   clock: ServerClockState;
   profile: UserProfile;
   weightLogs: BodyWeightLog[];
   achievements: AchievementRecord[];
+  streakStats: StreakPointsSummary;
   authUser: { uid: string; email: string | null; displayName: string | null } | null;
-  onSignInGoogle: () => Promise<void>;
+  authBusy: 'signing-in' | 'signing-out' | null;
+  cloudSyncing: boolean;
+  pendingVerifyEmail?: string | null;
+  authNotice: string | null;
+  onClearAuthNotice: () => void;
+  onOpenAuth: (mode?: 'signin' | 'signup' | 'verify') => void;
   onSignOutGoogle: () => Promise<void>;
   onSaveProfile: (updated: UserProfile) => Promise<void>;
   onAddWeightLog: (weightKg: number, note: string, dateIso: string) => Promise<void>;
@@ -47,8 +57,14 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   profile,
   weightLogs,
   achievements,
+  streakStats,
   authUser,
-  onSignInGoogle,
+  authBusy,
+  cloudSyncing,
+  pendingVerifyEmail,
+  authNotice,
+  onClearAuthNotice,
+  onOpenAuth,
   onSignOutGoogle,
   onSaveProfile,
   onAddWeightLog,
@@ -60,6 +76,11 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [newWeight, setNewWeight] = useState<string>(String(profile.weightKg));
   const [weightNote, setWeightNote] = useState<string>('');
   const [loggingWeight, setLoggingWeight] = useState(false);
+
+  useEffect(() => {
+    setForm(profile);
+    setNewWeight(String(profile.weightKg));
+  }, [profile]);
 
   const toggleGoal = (goal: FitnessGoal) => {
     setForm((prev) => {
@@ -116,51 +137,167 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
       </div>
 
       {/* Athlete Card + Cloud Sync */}
-      <div className="rounded-xl border border-slate-800 bg-[#0F141B] p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <img
-            src="/src/assets/images/athlete_avatar_portrait_1797172132245.jpg"
-            alt="B GYM Athlete"
-            className="h-16 w-16 rounded-xl object-cover border border-cyan-500/40"
-          />
+      <div className="rounded-xl border border-slate-800 bg-[#0F141B] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img
+              src="/src/assets/images/athlete_avatar_portrait_1797172132245.jpg"
+              alt="B GYM Athlete"
+              className="h-16 w-16 rounded-xl object-cover border border-cyan-500/40"
+            />
+            <div>
+              <h2 className="text-xl font-bold text-slate-100">{profile.displayName}</h2>
+              <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5 tabular-nums">
+                <span className="capitalize text-cyan-400 font-medium">{profile.experience} mode</span>
+                <span aria-hidden="true">·</span>
+                <span>{profile.heightCm} cm</span>
+                <span aria-hidden="true">·</span>
+                <span>{profile.weightKg} kg</span>
+              </div>
+              <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
+                <Cloud
+                  className={`h-3.5 w-3.5 ${
+                    authUser ? 'text-emerald-400' : 'text-cyan-400'
+                  }`}
+                />
+                {authUser
+                  ? cloudSyncing
+                    ? `Syncing cloud workouts for ${authUser.email || authUser.displayName || 'Google Account'}...`
+                    : `Cloud synced as ${authUser.email || authUser.displayName || 'Google Account'}`
+                  : 'Using instant local device persistence (sign in to sync across devices)'}
+              </div>
+            </div>
+          </div>
+
           <div>
-            <h2 className="text-xl font-bold text-slate-100">{profile.displayName}</h2>
-            <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5 tabular-nums">
-              <span className="capitalize text-cyan-400 font-medium">{profile.experience} mode</span>
-              <span aria-hidden="true">·</span>
-              <span>{profile.heightCm} cm</span>
-              <span aria-hidden="true">·</span>
-              <span>{profile.weightKg} kg</span>
-            </div>
-            <div className="text-[11px] text-slate-500 mt-1 flex items-center gap-1.5">
-              <Cloud className="h-3.5 w-3.5 text-cyan-400" />
-              {authUser
-                ? `Cloud synced as ${authUser.email || authUser.displayName || 'Google Account'}`
-                : 'Using instant local device persistence (sign in to sync across devices)'}
-            </div>
+            {authUser ? (
+              <button
+                type="button"
+                disabled={authBusy !== null}
+                onClick={() => void onSignOutGoogle()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#090D13] hover:border-red-500/40 disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-slate-200 cursor-pointer"
+              >
+                {authBusy === 'signing-out' ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                ) : (
+                  <LogOut className="h-4 w-4 text-slate-400" />
+                )}
+                {authBusy === 'signing-out' ? 'Signing Out...' : 'Sign Out'}
+              </button>
+            ) : pendingVerifyEmail ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('verify')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+                >
+                  Verify Email
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy !== null}
+                  onClick={() => void onSignOutGoogle()}
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#090D13] hover:border-red-500/40 disabled:opacity-60 px-3.5 py-2.5 text-xs font-semibold text-slate-200 cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={authBusy !== null}
+                  onClick={() => onOpenAuth('signin')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy !== null}
+                  onClick={() => onOpenAuth('signup')}
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-emerald-300 cursor-pointer"
+                >
+                  Create Account
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div>
-          {authUser ? (
+        {authNotice && (
+          <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs text-amber-200">
+            <div className="flex items-start gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>{authNotice}</span>
+            </div>
             <button
               type="button"
-              onClick={() => void onSignOutGoogle()}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#090D13] hover:border-red-500/40 px-4 py-2.5 text-xs font-semibold text-slate-200 cursor-pointer"
+              onClick={onClearAuthNotice}
+              className="text-amber-300 hover:text-white cursor-pointer shrink-0"
             >
-              <LogOut className="h-4 w-4 text-slate-400" />
-              Sign Out
+              Dismiss
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void onSignInGoogle()}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 px-4 py-2.5 text-xs font-bold text-slate-950 cursor-pointer"
-            >
-              <LogIn className="h-4 w-4" />
-              Sign In with Google for Cloud Sync
-            </button>
-          )}
+          </div>
+        )}
+        {/* Streak Points & Rank Progress */}
+        <div className="border-t border-slate-800/80 pt-4 space-y-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3">
+              <div className="text-[11px] text-slate-400">Total Streak Points</div>
+              <div className="text-lg font-bold font-mono text-emerald-400 tabular-nums mt-0.5">
+                {streakStats.totalPoints.toLocaleString()} pts
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3">
+              <div className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                <Flame className="h-3.5 w-3.5 text-amber-400" />
+                Current Streak
+              </div>
+              <div className="text-lg font-bold text-amber-300 tabular-nums mt-0.5">
+                {streakStats.currentStreakDays} {streakStats.currentStreakDays === 1 ? 'Day' : 'Days'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3">
+              <div className="text-[11px] text-slate-400">Best Streak</div>
+              <div className="text-lg font-bold text-slate-100 tabular-nums mt-0.5">
+                {streakStats.bestStreakDays} {streakStats.bestStreakDays === 1 ? 'Day' : 'Days'}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-800 bg-[#090D13] p-3">
+              <div className="text-[11px] text-slate-400">Last 7 Days</div>
+              <div className="text-lg font-bold font-mono text-cyan-400 tabular-nums mt-0.5">
+                +{streakStats.thisWeekPoints.toLocaleString()} pts
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+              <span className="text-slate-300">
+                Rank: <strong className={streakStats.rank.tone}>{streakStats.rank.label}</strong>
+              </span>
+              <span className="text-slate-400">
+                {streakStats.nextRank
+                  ? `${streakStats.pointsToNextRank.toLocaleString()} pts to ${streakStats.nextRank.label}`
+                  : 'Top rank reached'}
+              </span>
+            </div>
+            <div className="h-2 rounded-full bg-[#090D13] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                style={{ width: `${streakStats.rankProgressPct}%` }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500 tabular-nums pt-0.5">
+              <span>Sessions: +{streakStats.breakdown.sessionPoints}</span>
+              <span>Sets (+5/set): +{streakStats.breakdown.setPoints}</span>
+              <span>Streak Bonus (+15×day): +{streakStats.breakdown.streakBonusPoints}</span>
+              <span>Full Weeks (+200): +{streakStats.breakdown.fullWeekBonusPoints}</span>
+              <span>Milestones (+100): +{streakStats.breakdown.achievementPoints}</span>
+            </div>
+          </div>
         </div>
       </div>
 

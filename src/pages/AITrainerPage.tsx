@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -65,6 +65,17 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
   const [weeklyReport, setWeeklyReport] = useState<WeeklyReportResult | null>(null);
   const [isLoadingReport, setIsLoadingReport] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (initialExercise?.id) {
+      setSelectedExerciseId(initialExercise.id);
+    }
+  }, [initialExercise?.id]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, isSending]);
 
   const activeExercise = selectedExerciseId ? EXERCISE_MAP[selectedExerciseId] ?? null : null;
 
@@ -284,6 +295,7 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
                 </div>
               </div>
             )}
+            <div ref={chatEndRef} />
           </div>
 
           {chatError && (

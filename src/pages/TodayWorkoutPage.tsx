@@ -107,7 +107,7 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
   const [activeIndex, setActiveIndex] = useState<number>(() => {
     return loadActiveWorkoutDraft(clock.istDateIso)?.activeIndex || 0;
   });
-  const [startedAtMs] = useState<number>(() => {
+  const [startedAtMs, setStartedAtMs] = useState<number>(() => {
     return loadActiveWorkoutDraft(clock.istDateIso)?.startedAtMs || Date.now();
   });
   const [sessionNotes, setSessionNotes] = useState<string>(() => {
@@ -127,6 +127,7 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
   const [aiAnalysis, setAiAnalysis] = useState<SessionAnalysisResult | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Rest day interactive checklist
@@ -159,9 +160,28 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
       );
       setReplacements([]);
       setActiveIndex(0);
+      setStartedAtMs(Date.now());
+      setSessionNotes('');
       setCompletedSummary(null);
     }
-  }, [clock.istDateIso]);
+  }, [clock.istDateIso, plan.isRestDay, plan.exerciseIds, profile.defaultRestSec]);
+
+  // Populate prior working weights once cloud sessions arrive if user has not edited/logged sets yet
+  useEffect(() => {
+    if (sessions.length === 0 || plan.isRestDay || loadActiveWorkoutDraft(clock.istDateIso)) return;
+    setExercisesState((prev) => {
+      const anyTouched = prev.some((ex) => ex.skipped || ex.sets.some((s) => s.completed));
+      if (anyTouched) return prev;
+      return prev.map((ex) => {
+        const lastW = getLastWeightForExercise(ex.exerciseId, sessions);
+        if (lastW === 10) return ex;
+        return {
+          ...ex,
+          sets: ex.sets.map((s) => (s.weightKg === 10 ? { ...s, weightKg: lastW } : s)),
+        };
+      });
+    });
+  }, [sessions, clock.istDateIso, plan.isRestDay]);
 
   // Persist draft automatically
   useEffect(() => {
@@ -436,6 +456,7 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
 
   const handleFinishWorkout = async () => {
     setSaving(true);
+    setSaveError(null);
     let totalReps = 0;
     let totalVolumeKg = 0;
 
@@ -449,7 +470,7 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
       }
     }
 
-    const durationSec = Math.max(60, Math.round((Date.now() - startedAtMs) / 1000));
+    const durationSec = Math.min(28800, Math.max(60, Math.round((Date.now() - startedAtMs) / 1000)));
     const status: WorkoutSession['status'] =
       completedExercisesCount === 0 && totalSetsCompleted === 0
         ? 'skipped'
@@ -503,7 +524,7 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
                 ? r.category
                 : 'overload') as AIRecommendation['category'],
               title: r.title || `Progression for ${r.exerciseName}`,
-              reason: r.reason || '',
+              reason: r.reason || 'Follow progressive overload and controlled form.',
               targetExerciseId: r.exerciseId || '',
               suggestedWeightKg: r.suggestedWeightKg,
               suggestedReps: r.suggestedReps,
@@ -516,6 +537,8 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
       } finally {
         setAiLoading(false);
       }
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Could not save workout session.');
     } finally {
       setSaving(false);
     }
@@ -1079,6 +1102,12 @@ export const TodayWorkoutPage: React.FC<TodayWorkoutPageProps> = ({
                 className="w-full rounded-xl border border-slate-700 bg-[#090D13] p-3 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
               />
             </label>
+
+            {saveError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                {saveError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button

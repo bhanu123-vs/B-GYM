@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Dumbbell, Filter, Search, Sparkles } from 'lucide-react';
 import { DifficultyLevel, EquipmentId, Exercise, MuscleGroupId } from '../types';
 import {
@@ -28,6 +28,12 @@ export const ExerciseLibraryPage: React.FC<ExerciseLibraryPageProps> = ({
   const [muscleFilter, setMuscleFilter] = useState<MuscleGroupId | 'All'>('All');
   const [difficultyFilter, setDifficultyFilter] = useState<DifficultyLevel | 'All'>('All');
   const [equipmentOnly, setEquipmentOnly] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (initialExerciseId) {
+      setSelectedId(initialExerciseId);
+    }
+  }, [initialExerciseId]);
 
   const activeExercise = selectedId ? EXERCISE_MAP[selectedId] ?? null : null;
 

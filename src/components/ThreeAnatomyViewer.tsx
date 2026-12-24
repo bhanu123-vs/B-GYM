@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { Eye, Layers, RotateCcw } from 'lucide-react';
 import { AnatomyRegionKey } from '../types';
 import { ANATOMY_REGIONS } from '../data/anatomyMetadata';
@@ -264,7 +264,8 @@ const AnatomicalFigurePanel: React.FC<AnatomicalFigurePanelProps> = ({
   onHover,
   onSelect,
 }) => {
-  const maskId = `isolate-mask-${side}`;
+  const reactId = useId().replace(/:/g, '');
+  const maskId = `isolate-mask-${side}-${reactId}`;
 
   const isActiveRegion = (region: AnatomyRegionKey) =>
     selectedRegion === region ||

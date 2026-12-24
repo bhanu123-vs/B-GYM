@@ -237,7 +237,7 @@ export const CHEST_TRICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Incline Fly', url: 'https://exrx.net/WeightExercises/PectoralClavicular/DBInclineFly' },
     ],
-    rigType: 'incline_db_press',
+    rigType: 'cable_fly_low_high',
   },
   {
     id: 'flat_dumbbell_press',
@@ -767,7 +767,7 @@ export const CHEST_TRICEPS_EXERCISES: Exercise[] = [
   {
     id: 'incline_dumbbell_triceps_extension',
     name: 'Incline Dumbbell Triceps Extension',
-    muscleGroup: 'Chest' === 'Chest' ? 'Triceps' : 'Triceps',
+    muscleGroup: 'Triceps',
     targetRegion: 'Triceps Long Head Emphasis',
     primaryMuscles: ['Triceps Brachii (Long Head Emphasis)'],
     secondaryMuscles: ['Triceps Lateral Head', 'Triceps Medial Head'],

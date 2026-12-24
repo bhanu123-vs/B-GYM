@@ -7,6 +7,65 @@ const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error || '');
+
+  switch (code) {
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+    case 'auth/popup-closed-by-user':
+      return 'Sign-in window was closed before completing sign-in.';
+    case 'auth/cancelled-popup-request':
+      return 'Sign-in request was interrupted. Please click the button once and complete the popup.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Sign-in is blocked because "${host}" is not listed under Firebase Authentication Authorized Domains.`;
+    }
+    case 'auth/operation-not-allowed':
+      return 'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method). Enable Email/Password or Google to continue.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Incorrect email or password. Please double-check your details or use Forgot Password.';
+    case 'auth/email-already-in-use':
+      return 'An account already exists with this email. Switch to Sign In or use Forgot Password.';
+    case 'auth/weak-password':
+      return 'Please choose a stronger password (at least 6 characters; 8+ with numbers recommended).';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a minute and try again, or reset your password.';
+    case 'auth/requires-recent-login':
+      return 'For security, please sign out and sign back in before completing this action.';
+    case 'auth/network-request-failed':
+      return 'Network error while connecting to authentication. Check your connection and retry.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email under a different sign-in method. Try signing in with Google instead.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled in Firebase Authentication.';
+    case 'auth/web-storage-unsupported':
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Your browser environment blocked sign-in storage. Enable third-party cookies/storage or open the app in a standalone tab.';
+    default:
+      if (rawMessage.includes('auth/popup-blocked')) {
+        return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+      }
+      if (rawMessage.includes('auth/unauthorized-domain')) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        return `Sign-in is blocked because "${host}" is not listed under Firebase Authentication Authorized Domains.`;
+      }
+      if (rawMessage.includes('auth/operation-not-allowed')) {
+        return 'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method).';
+      }
+      return rawMessage || 'Sign-in could not be completed. Please try again.';
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

@@ -1238,6 +1238,6 @@ export const SHOULDERS_CORE_LEGS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Sled Calf Press', url: 'https://exrx.net/WeightExercises/Gastrocnemius/SL45CalfPress' },
     ],
-    rigType: 'leg_press',
+    rigType: 'calf_raise_standing',
   },
 ];

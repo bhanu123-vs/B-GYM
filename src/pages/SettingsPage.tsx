@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Clock,
@@ -35,6 +35,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+
+  useEffect(() => {
+    setEquipment(profile.equipment);
+    setDefaultRestSec(profile.defaultRestSec);
+    setSoundEnabled(profile.soundEnabled);
+  }, [profile]);
 
   const toggleEquip = (id: EquipmentId) => {
     setEquipment((prev) =>
@@ -235,6 +241,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   onClick={() => {
                     onResetLocalData();
                     setConfirmReset(false);
+                    setSavedMsg('Local workout cache cleared.');
                   }}
                   className="rounded-lg bg-red-500 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
                 >

@@ -285,8 +285,6 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
     const uArcLoc = gl.getUniformLocation(program, 'u_arcAmount');
     const uAlphaLoc = gl.getUniformLocation(program, 'u_alpha');
 
-    const buffers: WebGLBuffer[] = [];
-
     const draw = (p: number) => {
       const st = glStateRef.current;
       if (!st || !st.texReady) return;
@@ -346,7 +344,6 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
 
     return () => {
       ro.disconnect();
-      buffers.forEach((b) => gl.deleteBuffer(b));
       gl.deleteVertexArray(vaoA);
       gl.deleteVertexArray(vaoB);
       gl.deleteTexture(tex);
@@ -402,6 +399,7 @@ export const MorphMotionCanvas: React.FC<MorphMotionCanvasProps> = ({
     img.onload = () => {
       if (cancelled || !glStateRef.current) return;
       gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       glStateRef.current.texReady = true;
       glStateRef.current.draw(progressRef.current);

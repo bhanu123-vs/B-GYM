@@ -32,15 +32,21 @@ interface AnatomicalPlateConfig {
 
 const ANATOMICAL_PLATES: Record<
   | 'chest'
+  | 'cable_fly'
+  | 'push_ups'
   | 'back_pulldown'
   | 'back_row'
   | 'shoulders'
+  | 'lateral_raise'
   | 'biceps'
   | 'triceps'
+  | 'overhead_triceps'
   | 'squat'
   | 'hinge'
+  | 'leg_curl'
   | 'calves'
-  | 'core',
+  | 'core'
+  | 'plank',
   AnatomicalPlateConfig
 > = {
   chest: {
@@ -70,6 +76,61 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.10, 0.77], b: [0.10, 0.77] },
       { a: [0.25, 0.87], b: [0.25, 0.87] },
       { a: [0.80, 0.30], b: [0.80, 0.30] },
+    ],
+  },
+  cable_fly: {
+    id: 'cable_fly',
+    title: 'Chest Fly Adduction Mechanics',
+    imageSrc: '/src/assets/images/anim_cable_fly_1798094634328.jpg',
+    isLightBg: false,
+    leftLabel: 'Wide Chest Stretch',
+    rightLabel: 'Midline Squeeze',
+    leftPhase: 'Open Arms Wide & Stretch Pecs',
+    rightPhase: 'Sweep Hands Together & Squeeze Chest',
+    anchors: [
+      // Moving hands, handles & elbows sweeping across chest
+      { a: [0.18, 0.38], b: [0.54, 0.42], arc: [0.02, 0.08], weight: 1.7 },
+      { a: [0.29, 0.34], b: [0.38, 0.39], weight: 1.4 },
+      { a: [0.82, 0.37], b: [0.61, 0.42], arc: [-0.02, 0.08], weight: 1.7 },
+      { a: [0.71, 0.34], b: [0.66, 0.38], weight: 1.4 },
+      // Pinned head, torso, stance & cable towers
+      { a: [0.52, 0.19], b: [0.52, 0.19] },
+      { a: [0.42, 0.30], b: [0.44, 0.30] },
+      { a: [0.59, 0.30], b: [0.60, 0.30] },
+      { a: [0.51, 0.45], b: [0.51, 0.45] },
+      { a: [0.48, 0.56], b: [0.48, 0.56] },
+      { a: [0.39, 0.70], b: [0.39, 0.70] },
+      { a: [0.64, 0.70], b: [0.64, 0.70] },
+      { a: [0.34, 0.90], b: [0.34, 0.90] },
+      { a: [0.68, 0.92], b: [0.68, 0.92] },
+      { a: [0.93, 0.25], b: [0.93, 0.25] },
+      { a: [0.93, 0.72], b: [0.93, 0.72] },
+      { a: [0.04, 0.10], b: [0.04, 0.10] },
+    ],
+  },
+  push_ups: {
+    id: 'push_ups',
+    title: 'Bodyweight Push-Up Press Mechanics',
+    imageSrc: '/src/assets/images/anim_push_ups_1798094640464.jpg',
+    isLightBg: false,
+    leftLabel: 'Top Plank Lockout',
+    rightLabel: 'Lowered Chest Depth',
+    leftPhase: 'Brace Straight Plank & Extend Arms',
+    rightPhase: 'Lower Chest With Elbows ~45° Tucked',
+    anchors: [
+      // Moving head, shoulders, chest, elbows, hips
+      { a: [0.15, 0.41], b: [0.14, 0.58], weight: 1.5 },
+      { a: [0.34, 0.46], b: [0.34, 0.63], weight: 1.5 },
+      { a: [0.27, 0.56], b: [0.28, 0.71], weight: 1.4 },
+      { a: [0.19, 0.65], b: [0.22, 0.75], weight: 1.3 },
+      { a: [0.44, 0.66], b: [0.53, 0.71], weight: 1.4 },
+      { a: [0.57, 0.62], b: [0.59, 0.69], weight: 1.3 },
+      { a: [0.73, 0.69], b: [0.75, 0.74], weight: 1.1 },
+      // Pinned hands and toes on floor
+      { a: [0.15, 0.82], b: [0.16, 0.83] },
+      { a: [0.40, 0.86], b: [0.40, 0.86] },
+      { a: [0.84, 0.76], b: [0.85, 0.77] },
+      { a: [0.91, 0.78], b: [0.92, 0.79] },
     ],
   },
   back_pulldown: {
@@ -142,6 +203,34 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.44, 0.91], b: [0.44, 0.91] },
     ],
   },
+  lateral_raise: {
+    id: 'lateral_raise',
+    title: 'Lateral Deltoid Raise Mechanics',
+    imageSrc: '/src/assets/images/anim_lateral_raise_1798094638985.jpg',
+    isLightBg: false,
+    leftLabel: 'Arms Down Start',
+    rightLabel: 'Shoulder-Height Raise',
+    leftPhase: 'Lower Slowly With Light Elbow Bend',
+    rightPhase: 'Sweep Arms Wide to Shoulder Height',
+    anchors: [
+      // Moving dumbbells & elbows swinging outward in arc
+      { a: [0.39, 0.53], b: [0.15, 0.22], arc: [-0.08, 0.04], weight: 1.7 },
+      { a: [0.37, 0.41], b: [0.29, 0.24], arc: [-0.04, 0.02], weight: 1.4 },
+      { a: [0.66, 0.51], b: [0.84, 0.25], arc: [0.06, 0.04], weight: 1.7 },
+      { a: [0.62, 0.39], b: [0.71, 0.24], arc: [0.03, 0.02], weight: 1.4 },
+      // Pinned head, torso, hips, legs & feet
+      { a: [0.51, 0.12], b: [0.51, 0.12] },
+      { a: [0.41, 0.25], b: [0.42, 0.24] },
+      { a: [0.59, 0.25], b: [0.59, 0.24] },
+      { a: [0.52, 0.28], b: [0.52, 0.28] },
+      { a: [0.52, 0.40], b: [0.52, 0.40] },
+      { a: [0.50, 0.52], b: [0.50, 0.52] },
+      { a: [0.44, 0.72], b: [0.44, 0.72] },
+      { a: [0.57, 0.70], b: [0.57, 0.70] },
+      { a: [0.43, 0.92], b: [0.43, 0.92] },
+      { a: [0.60, 0.90], b: [0.60, 0.90] },
+    ],
+  },
   biceps: {
     id: 'biceps',
     title: 'Biceps, Brachialis & Arm Flexion Mechanics',
@@ -169,13 +258,13 @@ const ANATOMICAL_PLATES: Record<
   },
   triceps: {
     id: 'triceps',
-    title: 'Triceps Extension & Lockout Mechanics',
+    title: 'Downward Triceps Pushdown Mechanics',
     imageSrc: '/src/assets/images/anim_tricep_pushdown_1797174709625.jpg',
     isLightBg: false,
     leftLabel: 'Flexed Elbow Start',
     rightLabel: 'Full Triceps Lockout',
     leftPhase: 'Stretch Triceps Heads at Top',
-    rightPhase: 'Extend Forearms to Squeeze Triceps',
+    rightPhase: 'Extend Forearms Down to Lockout',
     anchors: [
       { a: [0.47, 0.36], b: [0.35, 0.58], arc: [0.06, 0.02], weight: 1.6 },
       { a: [0.54, 0.37], b: [0.48, 0.56], arc: [0.06, 0.02], weight: 1.6 },
@@ -188,6 +277,31 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.37, 0.74], b: [0.37, 0.74] },
       { a: [0.36, 0.92], b: [0.36, 0.92] },
       { a: [0.73, 0.08], b: [0.73, 0.08] },
+    ],
+  },
+  overhead_triceps: {
+    id: 'overhead_triceps',
+    title: 'Overhead Triceps Long-Head Extension',
+    imageSrc: '/src/assets/images/anim_overhead_triceps_1798094640273.jpg',
+    isLightBg: false,
+    leftLabel: 'Deep Overhead Stretch',
+    rightLabel: 'Vertical Lockout',
+    leftPhase: 'Lower Behind Head Stretching Long Head',
+    rightPhase: 'Extend Forearms Straight Overhead',
+    anchors: [
+      // Moving dumbbell, wrists, forearms & slight elbow adjustment
+      { a: [0.44, 0.19], b: [0.44, 0.04], weight: 1.5 },
+      { a: [0.45, 0.24], b: [0.46, 0.08], weight: 1.6 },
+      { a: [0.55, 0.20], b: [0.50, 0.10], weight: 1.4 },
+      { a: [0.60, 0.20], b: [0.55, 0.20], weight: 1.2 },
+      { a: [0.44, 0.30], b: [0.44, 0.20], weight: 1.2 },
+      // Pinned head, torso, hips, legs & feet
+      { a: [0.52, 0.27], b: [0.50, 0.27] },
+      { a: [0.51, 0.37], b: [0.49, 0.37] },
+      { a: [0.50, 0.54], b: [0.49, 0.54] },
+      { a: [0.49, 0.74], b: [0.48, 0.74] },
+      { a: [0.48, 0.92], b: [0.47, 0.92] },
+      { a: [0.57, 0.94], b: [0.56, 0.94] },
     ],
   },
   squat: {
@@ -238,6 +352,30 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.58, 0.85], b: [0.58, 0.85] },
     ],
   },
+  leg_curl: {
+    id: 'leg_curl',
+    title: 'Hamstring Knee-Flexion Curl Mechanics',
+    imageSrc: '/src/assets/images/anim_leg_curl_1798094641836.jpg',
+    isLightBg: false,
+    leftLabel: 'Extended Stretch',
+    rightLabel: 'Full Heel Curl',
+    leftPhase: 'Lower Pad Smoothly Under Control',
+    rightPhase: 'Curl Heels Tight Toward Glutes',
+    anchors: [
+      // Moving lower legs, feet & ankle roller pad arcing up
+      { a: [0.22, 0.70], b: [0.26, 0.45], arc: [-0.08, -0.02], weight: 1.6 },
+      { a: [0.20, 0.79], b: [0.22, 0.49], arc: [-0.10, -0.02], weight: 1.7 },
+      { a: [0.14, 0.73], b: [0.14, 0.46], arc: [-0.08, -0.02], weight: 1.6 },
+      { a: [0.29, 0.69], b: [0.32, 0.56], arc: [-0.04, 0.0], weight: 1.3 },
+      // Pinned bench, torso, hips, knees & head
+      { a: [0.80, 0.25], b: [0.80, 0.25] },
+      { a: [0.66, 0.35], b: [0.66, 0.35] },
+      { a: [0.50, 0.46], b: [0.50, 0.46] },
+      { a: [0.37, 0.62], b: [0.37, 0.64] },
+      { a: [0.44, 0.88], b: [0.44, 0.88] },
+      { a: [0.74, 0.70], b: [0.74, 0.70] },
+    ],
+  },
   calves: {
     id: 'calves',
     title: 'Gastrocnemius & Soleus Plantarflexion Mechanics',
@@ -282,6 +420,27 @@ const ANATOMICAL_PLATES: Record<
       { a: [0.22, 0.65], b: [0.22, 0.65] },
     ],
   },
+  plank: {
+    id: 'plank',
+    title: 'Isometric Core Brace & Plank Mechanics',
+    imageSrc: '/src/assets/images/anim_plank_1798094642430.jpg',
+    isLightBg: false,
+    leftLabel: 'Neutral Setup',
+    rightLabel: 'Peak Core Brace',
+    leftPhase: 'Stack Elbows Under Shoulders & Align Spine',
+    rightPhase: 'Brace Abs, Knit Ribs & Squeeze Glutes',
+    anchors: [
+      // Subtle isometric tension anchors — prevents tearing while green core pulses
+      { a: [0.48, 0.71], b: [0.48, 0.70], weight: 1.1 },
+      { a: [0.58, 0.67], b: [0.58, 0.66], weight: 1.1 },
+      { a: [0.17, 0.59], b: [0.17, 0.59] },
+      { a: [0.35, 0.63], b: [0.35, 0.63] },
+      { a: [0.22, 0.85], b: [0.22, 0.85] },
+      { a: [0.38, 0.86], b: [0.38, 0.86] },
+      { a: [0.73, 0.72], b: [0.73, 0.72] },
+      { a: [0.85, 0.77], b: [0.85, 0.77] },
+    ],
+  },
 };
 
 function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
@@ -290,11 +449,16 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'flat_db_press':
     case 'incline_db_press':
     case 'machine_chest_press':
-    case 'push_ups':
+      return ANATOMICAL_PLATES.chest;
+
     case 'cable_fly_low_high':
     case 'cable_fly_mid':
     case 'cable_fly_high_low':
-      return ANATOMICAL_PLATES.chest;
+      return ANATOMICAL_PLATES.cable_fly;
+
+    case 'push_ups':
+    case 'chest_dips':
+      return ANATOMICAL_PLATES.push_ups;
 
     case 'lat_pulldown':
     case 'pull_ups':
@@ -310,8 +474,10 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.back_row;
 
     case 'shoulder_press':
-    case 'lateral_raise':
       return ANATOMICAL_PLATES.shoulders;
+
+    case 'lateral_raise':
+      return ANATOMICAL_PLATES.lateral_raise;
 
     case 'bicep_curl':
     case 'hammer_curl':
@@ -322,8 +488,9 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
       return ANATOMICAL_PLATES.biceps;
 
     case 'overhead_triceps_ext':
+      return ANATOMICAL_PLATES.overhead_triceps;
+
     case 'cable_pushdown':
-    case 'chest_dips':
       return ANATOMICAL_PLATES.triceps;
 
     case 'squat':
@@ -331,8 +498,10 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'leg_extension':
       return ANATOMICAL_PLATES.squat;
 
-    case 'rdl':
     case 'leg_curl':
+      return ANATOMICAL_PLATES.leg_curl;
+
+    case 'rdl':
     case 'hip_thrust':
     case 'back_extension':
       return ANATOMICAL_PLATES.hinge;
@@ -341,10 +510,12 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'calf_raise_seated':
       return ANATOMICAL_PLATES.calves;
 
-    case 'cable_crunch':
-    case 'reverse_crunch':
     case 'plank':
     case 'side_plank':
+      return ANATOMICAL_PLATES.plank;
+
+    case 'cable_crunch':
+    case 'reverse_crunch':
     case 'dead_bug':
       return ANATOMICAL_PLATES.core;
   }
@@ -478,7 +649,11 @@ export const ExerciseMotionPlayer: React.FC<ExerciseMotionPlayerProps> = ({ exer
 
           {viewMode === 'animated' ? (
             /* Continuous GPU Landmark-Warped Anatomical Motion (60fps, zero slide jumps) */
-            <div className="relative h-full max-h-[340px] aspect-[8/9] overflow-hidden rounded-lg">
+            <div
+              className={`relative aspect-[8/9] overflow-hidden rounded-lg ${
+                expanded ? 'h-[380px] sm:h-[420px]' : 'h-full max-h-[320px]'
+              }`}
+            >
               <MorphMotionCanvas
                 imageSrc={plate.imageSrc}
                 alt={`${exercise.name} continuous anatomical demonstration`}

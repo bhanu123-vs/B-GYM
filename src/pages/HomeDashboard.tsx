@@ -29,6 +29,7 @@ import {
   calculateWorkoutDurationBreakdown,
 } from '../data/weeklyProgram';
 import { EXERCISE_MAP } from '../data/exercises';
+import { StreakPointsSummary } from '../utils/streakPoints';
 
 interface HomeDashboardProps {
   clock: ServerClockState;
@@ -36,6 +37,7 @@ interface HomeDashboardProps {
   sessions: WorkoutSession[];
   aiRecommendations: AIRecommendation[];
   scheduleOverrides: ScheduleOverride[];
+  streakStats: StreakPointsSummary;
   onNavigate: (page: AppPageId, options?: { exerciseId?: string; previewDay?: WeekdayName }) => void;
   onStartWorkout: () => void;
 }
@@ -46,6 +48,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   sessions,
   aiRecommendations,
   scheduleOverrides,
+  streakStats,
   onNavigate,
   onStartWorkout,
 }) => {
@@ -276,8 +279,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
       </div>
 
-      {/* 3-Column Metrics Strip */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Metrics Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Weekly Consistency Ring */}
         <div className="rounded-xl border border-slate-800 bg-[#0F141B] p-5 flex items-center gap-4">
           <div className="relative h-16 w-16 shrink-0 flex items-center justify-center">
@@ -301,7 +304,9 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           <div className="space-y-1 min-w-0">
             <div className="text-xs text-slate-400">Weekly Consistency</div>
             <div className="text-base font-bold text-slate-100 tabular-nums">
-              {weeklyConsistency.completedTrainingDays} / {weeklyConsistency.totalTrainingDaysSoFar || 1} Sessions
+              {weeklyConsistency.totalTrainingDaysSoFar === 0
+                ? 'Week Starting · On Track'
+                : `${weeklyConsistency.completedTrainingDays} / ${weeklyConsistency.totalTrainingDaysSoFar} Sessions`}
             </div>
             <div className="flex items-center gap-1 pt-0.5">
               {weeklyConsistency.last7.map((d) => (
@@ -319,6 +324,54 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   }`}
                 />
               ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Streak Points */}
+        <div
+          onClick={() => onNavigate('profile')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onNavigate('profile');
+            }
+          }}
+          className="rounded-xl border border-slate-800 hover:border-amber-500/45 bg-[#0F141B] p-5 flex flex-col justify-between gap-2 transition-colors cursor-pointer"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-400">Streak Points</span>
+            <Flame className="h-4 w-4 text-amber-400" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2 tabular-nums">
+            <span className="text-xl font-bold text-slate-50 font-mono">
+              {streakStats.totalPoints.toLocaleString()}
+              <span className="text-xs font-sans font-medium text-emerald-400 ml-1">pts</span>
+            </span>
+            <span className={`text-[11px] font-semibold ${streakStats.rank.tone}`}>
+              {streakStats.rank.label}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-1.5 rounded-full bg-[#090D13] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+                style={{ width: `${streakStats.rankProgressPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+              <span>
+                {streakStats.currentStreakDays}d streak · Best {streakStats.bestStreakDays}d
+              </span>
+              <span className="text-emerald-400 font-medium">
+                {todayPlan.isRestDay
+                  ? 'Protected'
+                  : streakStats.todayCompleted
+                  ? `+${streakStats.todayEarnedPoints} today`
+                  : `+${streakStats.todayPotentialPoints}+ today`}
+              </span>
             </div>
           </div>
         </div>

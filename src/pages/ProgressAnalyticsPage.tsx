@@ -1,13 +1,15 @@
-import React, { useMemo, useState } from 'react';
-import { BarChart3, Calendar, Dumbbell, Play, Scale, TrendingUp } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BarChart3, Calendar, Dumbbell, Flame, Play, Scale, TrendingUp } from 'lucide-react';
 import { AppPageId, BodyWeightLog, MuscleGroupId, WorkoutSession } from '../types';
 import { ALL_EXERCISES, MUSCLE_GROUPS } from '../data/exercises';
 import { ServerClockState, getIstDateOffsetIso } from '../hooks/useServerTime';
+import { StreakPointsSummary } from '../utils/streakPoints';
 
 interface ProgressAnalyticsPageProps {
   clock: ServerClockState;
   sessions: WorkoutSession[];
   weightLogs: BodyWeightLog[];
+  streakStats: StreakPointsSummary;
   onNavigate: (page: AppPageId) => void;
 }
 
@@ -21,6 +23,7 @@ export const ProgressAnalyticsPage: React.FC<ProgressAnalyticsPageProps> = ({
   clock,
   sessions,
   weightLogs,
+  streakStats,
   onNavigate,
 }) => {
   const loggedExerciseOptions = useMemo(() => {
@@ -41,6 +44,15 @@ export const ProgressAnalyticsPage: React.FC<ProgressAnalyticsPageProps> = ({
   const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
     loggedExerciseOptions[0]?.id || ''
   );
+
+  useEffect(() => {
+    if (
+      loggedExerciseOptions.length > 0 &&
+      !loggedExerciseOptions.some((opt) => opt.id === selectedExerciseId)
+    ) {
+      setSelectedExerciseId(loggedExerciseOptions[0].id);
+    }
+  }, [loggedExerciseOptions, selectedExerciseId]);
 
   // Weekly volume across the last 8 weeks (7-day buckets ending today in IST)
   const weeklyVolumeBuckets = useMemo(() => {
@@ -224,6 +236,44 @@ export const ProgressAnalyticsPage: React.FC<ProgressAnalyticsPageProps> = ({
         </div>
       </div>
 
+      {/* Streak Points Banner */}
+      <div className="rounded-xl border border-slate-800 bg-[#0F141B] p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="h-11 w-11 rounded-xl border border-amber-500/35 bg-amber-500/10 flex items-center justify-center shrink-0">
+            <Flame className="h-5 w-5 text-amber-400" />
+          </div>
+          <div className="space-y-0.5 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-base font-bold font-mono text-emerald-400">
+                {streakStats.totalPoints.toLocaleString()} Streak Points
+              </span>
+              <span className={`text-xs font-semibold ${streakStats.rank.tone}`}>
+                · {streakStats.rank.label}
+              </span>
+            </div>
+            <div className="text-xs text-slate-400">
+              {streakStats.currentStreakDays}-day streak (best {streakStats.bestStreakDays}d) · +{streakStats.thisWeekPoints.toLocaleString()} pts in last 7 days
+            </div>
+          </div>
+        </div>
+        <div className="md:w-64 space-y-1 shrink-0">
+          <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+            <span>{streakStats.rankProgressPct}% to next rank</span>
+            <span>
+              {streakStats.nextRank
+                ? `${streakStats.pointsToNextRank.toLocaleString()} pts left`
+                : 'Max rank'}
+            </span>
+          </div>
+          <div className="h-2 rounded-full bg-[#090D13] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all"
+              style={{ width: `${streakStats.rankProgressPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
       {sessions.length === 0 ? (
         <div className="rounded-xl border border-slate-800 bg-[#0F141B] p-10 text-center space-y-3">
           <BarChart3 className="h-8 w-8 text-slate-500 mx-auto" />
@@ -400,7 +450,7 @@ export const ProgressAnalyticsPage: React.FC<ProgressAnalyticsPageProps> = ({
                           </>
                         )}
                         {exerciseProgression.map((p, i) => (
-                          <g key={p.dateIso}>
+                          <g key={`${p.dateIso}-${i}`}>
                             <circle cx={toX(i)} cy={toY(p.topWeightKg)} r="4" fill="#06B6D4" />
                             <circle cx={toX(i)} cy={toY(p.bestEst1Rm)} r="3.5" fill="#22C55E" />
                           </g>

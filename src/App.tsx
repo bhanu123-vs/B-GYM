@@ -1,14 +1,17 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   BarChart3,
   Bot,
   Calendar,
   Clock,
+  Cloud,
   Dumbbell,
+  Flame,
   History,
   Home,
   Layers,
+  LogIn,
   Menu,
   Play,
   Settings,
@@ -16,8 +19,17 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { auth, googleProvider } from './firebase';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
+import { auth, formatFirebaseAuthError, googleProvider } from './firebase';
 import {
   AIRecommendation,
   AchievementRecord,
@@ -34,6 +46,7 @@ import {
   DEFAULT_PROFILE,
   addBodyWeightLog,
   clearAllLocalData,
+  clearUserCacheOnSignOut,
   hasSeenWelcome,
   loadAllUserData,
   markWelcomeSeen,
@@ -44,7 +57,12 @@ import {
   saveWorkoutSession,
   updateAIRecommendationStatus,
 } from './services/storageService';
+import {
+  calculateStreakPoints,
+  estimateSessionEarnedPoints,
+} from './utils/streakPoints';
 import { BGymLogo } from './components/BGymLogo';
+import { AuthModal, AuthModalMode } from './components/AuthModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomeDashboard } from './pages/HomeDashboard';
@@ -182,6 +200,12 @@ function BGymAppShell() {
   const [libraryExerciseId, setLibraryExerciseId] = useState<string | null>(null);
   const [aiContextExercise, setAiContextExercise] = useState<Exercise | null>(null);
 
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState<'signing-in' | 'signing-out' | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('signin');
+  const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null);
+  const [cloudSyncing, setCloudSyncing] = useState(false);
   const [authUser, setAuthUser] = useState<{
     uid: string;
     email: string | null;
@@ -195,9 +219,11 @@ function BGymAppShell() {
   const [aiRecommendations, setAiRecommendations] = useState<AIRecommendation[]>([]);
   const [scheduleOverrides, setScheduleOverrides] = useState<ScheduleOverride[]>([]);
   const [achievementToast, setAchievementToast] = useState<string | null>(null);
+  const [syncSuccessToast, setSyncSuccessToast] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const refreshData = useCallback(async (uid?: string | null) => {
+    if (uid) setCloudSyncing(true);
     try {
       const data = await loadAllUserData(uid);
       setProfile(data.profile);
@@ -217,25 +243,52 @@ function BGymAppShell() {
         // plain string
       }
       setAuthNotice(msg);
+    } finally {
+      setCloudSyncing(false);
     }
   }, []);
 
+  const formatCloudError = (err: unknown): string => {
+    let msg = err instanceof Error ? err.message : 'Cloud sync error occurred.';
+    try {
+      const parsed = JSON.parse(msg) as { error?: string; path?: string };
+      if (parsed.error) {
+        msg = `Saved locally · Cloud sync issue (${parsed.path || 'database'}): ${parsed.error}`;
+      }
+    } catch {
+      // plain error string
+    }
+    return msg;
+  };
+
   useEffect(() => {
-    void refreshData(null);
+    let active = true;
     const unsub = onAuthStateChanged(auth, (user) => {
+      if (!active) return;
+      setAuthReady(true);
       if (user && user.emailVerified) {
         setAuthUser({
           uid: user.uid,
           email: user.email,
           displayName: user.displayName,
         });
+        setPendingVerifyEmail(null);
+        setAuthNotice(null);
         void refreshData(user.uid);
+      } else if (user && !user.emailVerified) {
+        setAuthUser(null);
+        setPendingVerifyEmail(user.email);
+        void refreshData(null);
       } else {
         setAuthUser(null);
+        setPendingVerifyEmail(null);
         void refreshData(null);
       }
     });
-    return () => unsub();
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [refreshData]);
 
   const handleNavigate = (
@@ -258,14 +311,31 @@ function BGymAppShell() {
   };
 
   const handleSaveProfile = async (updated: UserProfile) => {
-    const saved = await saveUserProfile(updated, authUser?.uid);
-    setProfile(saved);
+    try {
+      const saved = await saveUserProfile(updated, authUser?.uid);
+      setProfile(saved);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+      await refreshData(null);
+    }
   };
 
   const handleSaveSession = async (session: WorkoutSession) => {
-    const saved = await saveWorkoutSession(session, authUser?.uid);
+    let saved = session;
+    try {
+      saved = await saveWorkoutSession(session, authUser?.uid);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+    }
     const nextSessions = [saved, ...sessions.filter((s) => s.id !== saved.id)];
     setSessions(nextSessions);
+
+    const nextStreakStats = calculateStreakPoints(
+      nextSessions,
+      scheduleOverrides,
+      achievements,
+      clock.utcMs
+    );
 
     const newKeys = evaluateEarnedAchievements(
       saved,
@@ -273,29 +343,48 @@ function BGymAppShell() {
       achievements,
       clock.utcMs
     );
+    const earnedPts = estimateSessionEarnedPoints(
+      saved,
+      Math.max(1, nextStreakStats.currentStreakDays)
+    );
     if (newKeys.length > 0) {
       const newlySaved: AchievementRecord[] = [];
       for (const key of newKeys) {
         const def = ACHIEVEMENT_DEFINITIONS.find((d) => d.key === key);
         if (!def) continue;
-        const rec = await saveAchievement(
-          {
-            id: `ach_${key}`,
-            userId: authUser?.uid || 'local-athlete',
-            achievementKey: key,
-            title: def.title,
-            description: def.description,
-            earnedAt: new Date().toISOString(),
-          },
-          authUser?.uid
-        );
-        newlySaved.push(rec);
+        const achPayload: AchievementRecord = {
+          id: `ach_${key}`,
+          userId: authUser?.uid || 'local-athlete',
+          achievementKey: key,
+          title: def.title,
+          description: def.description,
+          earnedAt: new Date().toISOString(),
+        };
+        try {
+          const rec = await saveAchievement(achPayload, authUser?.uid);
+          newlySaved.push(rec);
+        } catch (err) {
+          setAuthNotice(formatCloudError(err));
+          newlySaved.push(achPayload);
+        }
       }
       if (newlySaved.length > 0) {
         setAchievements((prev) => [...prev, ...newlySaved]);
-        setAchievementToast(newlySaved.map((a) => a.title).join(' · '));
+        const bonusPts = newlySaved.length * 100;
+        const ptsSummary =
+          earnedPts > 0
+            ? ` (+${earnedPts + bonusPts} Streak Points)`
+            : ` (+${bonusPts} Streak Points)`;
+        setAchievementToast(
+          `${newlySaved.map((a) => a.title).join(' · ')}${ptsSummary}`
+        );
         window.setTimeout(() => setAchievementToast(null), 6000);
       }
+    } else if (earnedPts > 0) {
+      setAchievementToast(
+        `+${earnedPts} Streak Points earned · ${nextStreakStats.currentStreakDays}-day streak`
+      );
+      window.setTimeout(() => setAchievementToast(null), 6000);
     }
   };
 
@@ -311,8 +400,13 @@ function BGymAppShell() {
         userId: authUser?.uid || 'local-athlete',
         createdAt: new Date().toISOString(),
       };
-      const saved = await saveAIRecommendation(full, authUser?.uid);
-      savedList.push(saved);
+      try {
+        const saved = await saveAIRecommendation(full, authUser?.uid);
+        savedList.push(saved);
+      } catch (err) {
+        setAuthNotice(formatCloudError(err));
+        savedList.push(full);
+      }
     }
     setAiRecommendations((prev) => [...savedList, ...prev].slice(0, 50));
   };
@@ -321,54 +415,219 @@ function BGymAppShell() {
     recId: string,
     status: 'accepted' | 'rejected'
   ) => {
-    await updateAIRecommendationStatus(recId, status, authUser?.uid);
     setAiRecommendations((prev) =>
       prev.map((r) => (r.id === recId ? { ...r, status } : r))
     );
+    try {
+      await updateAIRecommendationStatus(recId, status, authUser?.uid);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+    }
   };
 
   const handleAddWeightLog = async (weightKg: number, note: string, dateIso: string) => {
-    const log = await addBodyWeightLog(
-      {
-        id: `wt_${Date.now()}`,
-        userId: authUser?.uid || 'local-athlete',
-        dateIso,
-        weightKg,
-        note,
-        createdAt: new Date().toISOString(),
-      },
-      authUser?.uid
-    );
+    const payload: BodyWeightLog = {
+      id: `wt_${Date.now()}`,
+      userId: authUser?.uid || 'local-athlete',
+      dateIso,
+      weightKg,
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    let log = payload;
+    try {
+      log = await addBodyWeightLog(payload, authUser?.uid);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+    }
     setWeightLogs((prev) =>
       [...prev.filter((w) => w.id !== log.id), log].sort((a, b) =>
         a.dateIso.localeCompare(b.dateIso)
       )
     );
-    const updatedProfile = await saveUserProfile(
-      { ...profile, weightKg },
-      authUser?.uid
-    );
-    setProfile(updatedProfile);
+    try {
+      const updatedProfile = await saveUserProfile(
+        { ...profile, weightKg: log.weightKg },
+        authUser?.uid
+      );
+      setProfile(updatedProfile);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+      setProfile((prev) => ({ ...prev, weightKg: log.weightKg }));
+    }
   };
 
   const handleSaveOverride = async (ov: ScheduleOverride) => {
-    const saved = await saveScheduleOverride(ov, authUser?.uid);
+    let saved = ov;
+    try {
+      saved = await saveScheduleOverride(ov, authUser?.uid);
+    } catch (err) {
+      setAuthNotice(formatCloudError(err));
+    }
     setScheduleOverrides((prev) => [saved, ...prev.filter((o) => o.id !== saved.id)]);
   };
 
-  const handleSignInGoogle = async () => {
+  const openAuthModal = (mode: AuthModalMode = 'signin') => {
     setAuthNotice(null);
+    setAuthModalMode(mode);
+    setAuthModalOpen(true);
+  };
+
+  const handleSignInGoogle = async (): Promise<boolean> => {
+    if (authBusy) return false;
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
     try {
-      await signInWithPopup(auth, googleProvider);
+      const credential = await signInWithPopup(auth, googleProvider);
+      if (credential.user && !credential.user.emailVerified) {
+        setPendingVerifyEmail(credential.user.email);
+        setAuthNotice(
+          'Your signed-in Google account email is not verified. Cloud sync requires a verified email address.'
+        );
+        return false;
+      } else if (credential.user) {
+        setPendingVerifyEmail(null);
+        setSyncSuccessToast(
+          `Cloud sync connected for ${credential.user.email || credential.user.displayName || 'your Google account'}.`
+        );
+        window.setTimeout(() => setSyncSuccessToast(null), 5000);
+        return true;
+      }
+      return false;
     } catch (err) {
-      setAuthNotice(
-        err instanceof Error ? err.message : 'Google Sign-In could not be completed.'
-      );
+      setAuthNotice(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const handleSignInEmail = async (
+    email: string,
+    password: string
+  ): Promise<'verified' | 'unverified' | 'error'> => {
+    if (authBusy) return 'error';
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email, password);
+      if (credential.user.emailVerified) {
+        setPendingVerifyEmail(null);
+        setSyncSuccessToast(
+          `Welcome back! Cloud sync connected for ${credential.user.email || 'your account'}.`
+        );
+        window.setTimeout(() => setSyncSuccessToast(null), 5000);
+        return 'verified';
+      }
+      setPendingVerifyEmail(credential.user.email);
+      return 'unverified';
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+      return 'error';
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const handleSignUpEmail = async (
+    fullName: string,
+    email: string,
+    password: string
+  ): Promise<'verify-sent' | 'error'> => {
+    if (authBusy) return 'error';
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(credential.user, { displayName: fullName });
+      await sendEmailVerification(credential.user);
+      setPendingVerifyEmail(credential.user.email);
+      setProfile((prev) => ({ ...prev, displayName: fullName }));
+      return 'verify-sent';
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+      return 'error';
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const handleResetPassword = async (email: string): Promise<boolean> => {
+    if (authBusy) return false;
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return true;
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const handleResendVerification = async (): Promise<boolean> => {
+    if (authBusy || !auth.currentUser) return false;
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
+    try {
+      await sendEmailVerification(auth.currentUser);
+      return true;
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const handleRefreshVerification = async (): Promise<boolean> => {
+    if (authBusy || !auth.currentUser) return false;
+    setAuthNotice(null);
+    setAuthBusy('signing-in');
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const user = auth.currentUser;
+      if (user.emailVerified) {
+        setAuthUser({
+          uid: user.uid,
+          email: user.email,
+          displayName: user.displayName,
+        });
+        setPendingVerifyEmail(null);
+        setSyncSuccessToast(
+          `Email verified! Cloud sync connected for ${user.email || 'your account'}.`
+        );
+        window.setTimeout(() => setSyncSuccessToast(null), 5000);
+        void refreshData(user.uid);
+        return true;
+      }
+      return false;
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(null);
     }
   };
 
   const handleSignOutGoogle = async () => {
-    await signOut(auth);
+    if (authBusy) return;
+    setAuthNotice(null);
+    setAuthBusy('signing-out');
+    try {
+      await signOut(auth);
+      clearUserCacheOnSignOut();
+      setPendingVerifyEmail(null);
+      setSyncSuccessToast(null);
+      await refreshData(null);
+    } catch (err) {
+      setAuthNotice(formatFirebaseAuthError(err));
+    } finally {
+      setAuthBusy(null);
+    }
   };
 
   const handleResetLocalData = () => {
@@ -379,10 +638,22 @@ function BGymAppShell() {
     setAchievements([]);
     setAiRecommendations([]);
     setScheduleOverrides([]);
+    setAuthNotice(null);
+    setAchievementToast(null);
   };
 
   const todayPlan = WEEKLY_PROGRAM[clock.weekday];
   const pendingRecCount = aiRecommendations.filter((r) => r.status === 'pending').length;
+  const streakStats = useMemo(
+    () =>
+      calculateStreakPoints(
+        sessions,
+        scheduleOverrides,
+        achievements,
+        clock.utcMs
+      ),
+    [sessions, scheduleOverrides, achievements, clock.utcMs]
+  );
 
   return (
     <div className="min-h-screen bg-[#07090D] text-slate-100 flex">
@@ -393,8 +664,30 @@ function BGymAppShell() {
             markWelcomeSeen();
             setShowWelcome(false);
           }}
+          onOpenAuth={() => {
+            markWelcomeSeen();
+            setShowWelcome(false);
+            openAuthModal('signin');
+          }}
         />
       )}
+
+      <AuthModal
+        open={authModalOpen}
+        initialMode={authModalMode}
+        busy={authBusy !== null}
+        error={authNotice}
+        pendingVerifyEmail={pendingVerifyEmail}
+        onClose={() => setAuthModalOpen(false)}
+        onClearError={() => setAuthNotice(null)}
+        onSignInGoogle={handleSignInGoogle}
+        onSignInEmail={handleSignInEmail}
+        onSignUpEmail={handleSignUpEmail}
+        onResetPassword={handleResetPassword}
+        onResendVerification={handleResendVerification}
+        onRefreshVerification={handleRefreshVerification}
+        onSignOut={handleSignOutGoogle}
+      />
 
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-800/80 bg-[#0A0E14] z-30">
@@ -446,6 +739,19 @@ function BGymAppShell() {
             <div className="text-[11px] text-cyan-400 mt-0.5 tabular-nums">
               {todayPlan.targetDurationRange}
             </div>
+            <button
+              type="button"
+              onClick={() => handleNavigate('profile')}
+              className="mt-2 pt-2 border-t border-slate-800/80 w-full flex items-center justify-between text-[11px] cursor-pointer hover:text-amber-300 transition-colors tabular-nums"
+            >
+              <span className="inline-flex items-center gap-1 text-amber-400 font-semibold">
+                <Flame className="h-3.5 w-3.5" />
+                {streakStats.currentStreakDays}d streak
+              </span>
+              <span className="font-mono font-bold text-emerald-400">
+                {streakStats.totalPoints.toLocaleString()} pts
+              </span>
+            </button>
           </div>
           <div className="text-[11px] text-slate-500 text-center font-medium space-y-0.5">
             <div>NO EXCUSES. JUST PROGRESS.</div>
@@ -496,6 +802,44 @@ function BGymAppShell() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleNavigate('profile')}
+              title={`${streakStats.rank.label} · ${streakStats.currentStreakDays}-day streak · ${streakStats.totalPoints.toLocaleString()} Streak Points`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/15 px-2.5 py-1.5 text-xs font-semibold text-amber-300 tabular-nums cursor-pointer"
+            >
+              <Flame className="h-3.5 w-3.5 text-amber-400" />
+              <span>{streakStats.currentStreakDays}d</span>
+              <span className="text-amber-500/60 hidden sm:inline">·</span>
+              <span className="hidden sm:inline font-mono text-emerald-300">
+                {streakStats.totalPoints.toLocaleString()} pts
+              </span>
+            </button>
+
+            {authUser ? (
+              <button
+                type="button"
+                onClick={() => handleNavigate('profile')}
+                title={`Cloud synced as ${authUser.email || authUser.displayName || 'Google Account'}`}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/15 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 cursor-pointer"
+              >
+                <Cloud className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="hidden sm:inline">{cloudSyncing ? 'Syncing...' : 'Synced'}</span>
+              </button>
+            ) : (
+              authReady && (
+                <button
+                  type="button"
+                  onClick={() => openAuthModal(pendingVerifyEmail ? 'verify' : 'signin')}
+                  disabled={authBusy !== null}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 px-3 py-1.5 text-xs font-bold text-slate-950 cursor-pointer"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>{pendingVerifyEmail ? 'Verify Email' : 'Sign In'}</span>
+                </button>
+              )
+            )}
+
             <button
               type="button"
               onClick={() => handleNavigate('profile')}
@@ -567,13 +911,44 @@ function BGymAppShell() {
           </div>
         )}
 
-        {authNotice && (
+        {syncSuccessToast && (
+          <div className="mx-4 sm:mx-6 mt-4 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 flex items-center justify-between gap-3 text-xs text-emerald-200">
+            <div className="flex items-center gap-2">
+              <Cloud className="h-4 w-4 text-emerald-400 shrink-0" />
+              <span>{syncSuccessToast}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSyncSuccessToast(null)}
+              className="text-emerald-300 hover:text-white cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {pendingVerifyEmail && !authUser && (
+          <div className="mx-4 sm:mx-6 mt-4 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+            <span>
+              Verify <strong>{pendingVerifyEmail}</strong> to activate cloud sync across all your devices.
+            </span>
+            <button
+              type="button"
+              onClick={() => openAuthModal('verify')}
+              className="rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 cursor-pointer shrink-0"
+            >
+              Verify Email
+            </button>
+          </div>
+        )}
+
+        {authNotice && !authModalOpen && (
           <div className="mx-4 sm:mx-6 mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex items-center justify-between gap-3 text-xs text-amber-200">
             <span>{authNotice}</span>
             <button
               type="button"
               onClick={() => setAuthNotice(null)}
-              className="text-amber-300 hover:text-white cursor-pointer"
+              className="text-amber-300 hover:text-white cursor-pointer shrink-0"
             >
               Dismiss
             </button>
@@ -589,6 +964,7 @@ function BGymAppShell() {
               sessions={sessions}
               aiRecommendations={aiRecommendations}
               scheduleOverrides={scheduleOverrides}
+              streakStats={streakStats}
               onNavigate={handleNavigate}
               onStartWorkout={() => handleNavigate('today')}
             />
@@ -654,6 +1030,7 @@ function BGymAppShell() {
               clock={clock}
               sessions={sessions}
               weightLogs={weightLogs}
+              streakStats={streakStats}
               onNavigate={(p) => handleNavigate(p)}
             />
           )}
@@ -664,8 +1041,14 @@ function BGymAppShell() {
               profile={profile}
               weightLogs={weightLogs}
               achievements={achievements}
+              streakStats={streakStats}
               authUser={authUser}
-              onSignInGoogle={handleSignInGoogle}
+              authBusy={authBusy}
+              cloudSyncing={cloudSyncing}
+              pendingVerifyEmail={pendingVerifyEmail}
+              authNotice={authNotice}
+              onClearAuthNotice={() => setAuthNotice(null)}
+              onOpenAuth={(m) => openAuthModal(m || 'signin')}
               onSignOutGoogle={handleSignOutGoogle}
               onSaveProfile={handleSaveProfile}
               onAddWeightLog={handleAddWeightLog}

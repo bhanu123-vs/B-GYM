@@ -134,6 +134,37 @@ export function saveActiveWorkoutDraft(draft: {
   writeLocal(LOCAL_KEYS.activeDraft, draft);
 }
 
+const VALID_DAYS = new Set([
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+]);
+
+function ensureIsoDate(input: unknown): string {
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    return input;
+  }
+  return new Date().toISOString().slice(0, 10);
+}
+
+function ensureWeekday(input: unknown): WorkoutSession['dayOfWeek'] {
+  if (typeof input === 'string' && VALID_DAYS.has(input)) {
+    return input as WorkoutSession['dayOfWeek'];
+  }
+  return 'Monday';
+}
+
+function ensureExperience(input: unknown): UserProfile['experience'] {
+  if (input === 'beginner' || input === 'intermediate' || input === 'advanced') {
+    return input;
+  }
+  return DEFAULT_PROFILE.experience;
+}
+
 export async function loadAllUserData(uid?: string | null): Promise<{
   profile: UserProfile;
   sessions: WorkoutSession[];
@@ -149,7 +180,8 @@ export async function loadAllUserData(uid?: string | null): Promise<{
   const localAiRecs = readLocal<AIRecommendation[]>(LOCAL_KEYS.aiRecs, []);
   const localOverrides = readLocal<ScheduleOverride[]>(LOCAL_KEYS.overrides, []);
 
-  if (!uid || !auth.currentUser?.emailVerified) {
+  const currentUser = auth.currentUser;
+  if (!uid || !currentUser || currentUser.uid !== uid || !currentUser.emailVerified) {
     return {
       profile: localProfile,
       sessions: localSessions,
@@ -160,8 +192,17 @@ export async function loadAllUserData(uid?: string | null): Promise<{
     };
   }
 
-  // Load authenticated user data from Firestore
-  let profile = { ...localProfile, uid };
+  // Load authenticated user profile from Firestore
+  const seedBase = localProfile.uid === 'local-athlete' ? localProfile : DEFAULT_PROFILE;
+  const preferredGoogleName =
+    seedBase.displayName === 'Athlete' && currentUser.displayName
+      ? currentUser.displayName.trim().slice(0, 80) || 'Athlete'
+      : seedBase.displayName;
+  let profile: UserProfile = {
+    ...seedBase,
+    uid,
+    displayName: preferredGoogleName,
+  };
   const profilePath = `users/${uid}`;
   try {
     const snap = await getDoc(doc(db, 'users', uid));
@@ -169,29 +210,39 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       const data = snap.data();
       profile = {
         uid,
-        displayName: String(data.displayName || localProfile.displayName),
-        age: Number(data.age ?? localProfile.age),
-        heightCm: Number(data.heightCm ?? localProfile.heightCm),
-        weightKg: Number(data.weightKg ?? localProfile.weightKg),
-        experience: data.experience || localProfile.experience,
-        goals: Array.isArray(data.goals) ? data.goals : localProfile.goals,
-        equipment: Array.isArray(data.equipment) ? data.equipment : localProfile.equipment,
-        preferredDurationMin: Number(data.preferredDurationMin ?? localProfile.preferredDurationMin),
-        defaultRestSec: Number(data.defaultRestSec ?? localProfile.defaultRestSec),
-        soundEnabled: Boolean(data.soundEnabled ?? localProfile.soundEnabled),
-        createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : localProfile.createdAt,
-        updatedAt: typeof data.updatedAt?.toDate === 'function' ? data.updatedAt.toDate().toISOString() : localProfile.updatedAt,
+        displayName: String(data.displayName || preferredGoogleName),
+        age: Number(data.age ?? seedBase.age),
+        heightCm: Number(data.heightCm ?? seedBase.heightCm),
+        weightKg: Number(data.weightKg ?? seedBase.weightKg),
+        experience: ensureExperience(data.experience),
+        goals: Array.isArray(data.goals)
+          ? data.goals.filter((g): g is UserProfile['goals'][number] => typeof g === 'string')
+          : seedBase.goals,
+        equipment: Array.isArray(data.equipment)
+          ? data.equipment.filter((e): e is EquipmentId => typeof e === 'string')
+          : seedBase.equipment,
+        preferredDurationMin: Number(data.preferredDurationMin ?? seedBase.preferredDurationMin),
+        defaultRestSec: Number(data.defaultRestSec ?? seedBase.defaultRestSec),
+        soundEnabled: Boolean(data.soundEnabled ?? seedBase.soundEnabled),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : seedBase.createdAt,
+        updatedAt:
+          typeof data.updatedAt?.toDate === 'function'
+            ? data.updatedAt.toDate().toISOString()
+            : seedBase.updatedAt,
       };
       writeLocal(LOCAL_KEYS.profile, profile);
     } else {
-      await saveUserProfile(profile, uid, true);
+      profile = await saveUserProfile(profile, uid, true);
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, profilePath);
   }
 
   const sessionsPath = `users/${uid}/sessions`;
-  let sessions: WorkoutSession[] = localSessions;
+  let sessions: WorkoutSession[] = [];
   try {
     const q = query(
       collection(db, 'users', uid, 'sessions'),
@@ -199,22 +250,34 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       limit(200)
     );
     const snaps = await getDocs(q);
-    sessions = snaps.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          ...(data as Omit<WorkoutSession, 'createdAt'>),
-          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
-        };
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    writeLocal(LOCAL_KEYS.sessions, sessions);
+    sessions = snaps.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...(data as Omit<WorkoutSession, 'createdAt'>),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : new Date().toISOString(),
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, sessionsPath);
   }
 
+  // Migrate unsynced pre-sign-in local sessions safely
+  const existingSessionIds = new Set(sessions.map((s) => s.id));
+  for (const localSess of localSessions) {
+    if (localSess.userId === 'local-athlete' && !existingSessionIds.has(sanitizeId(localSess.id))) {
+      const migrated = await saveWorkoutSession(localSess, uid);
+      sessions.push(migrated);
+      existingSessionIds.add(migrated.id);
+    }
+  }
+  sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  writeLocal(LOCAL_KEYS.sessions, sessions);
+
   const weightPath = `users/${uid}/weightLogs`;
-  let weightLogs: BodyWeightLog[] = localWeightLogs;
+  let weightLogs: BodyWeightLog[] = [];
   try {
     const q = query(
       collection(db, 'users', uid, 'weightLogs'),
@@ -222,22 +285,33 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       limit(200)
     );
     const snaps = await getDocs(q);
-    weightLogs = snaps.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          ...(data as Omit<BodyWeightLog, 'createdAt'>),
-          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
-        };
-      })
-      .sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-    writeLocal(LOCAL_KEYS.weightLogs, weightLogs);
+    weightLogs = snaps.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...(data as Omit<BodyWeightLog, 'createdAt'>),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : new Date().toISOString(),
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, weightPath);
   }
 
+  const existingWeightIds = new Set(weightLogs.map((w) => w.id));
+  for (const localLog of localWeightLogs) {
+    if (localLog.userId === 'local-athlete' && !existingWeightIds.has(sanitizeId(localLog.id))) {
+      const migrated = await addBodyWeightLog(localLog, uid);
+      weightLogs.push(migrated);
+      existingWeightIds.add(migrated.id);
+    }
+  }
+  weightLogs.sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+  writeLocal(LOCAL_KEYS.weightLogs, weightLogs);
+
   const achPath = `users/${uid}/achievements`;
-  let achievements: AchievementRecord[] = localAchievements;
+  let achievements: AchievementRecord[] = [];
   try {
     const q = query(
       collection(db, 'users', uid, 'achievements'),
@@ -249,16 +323,28 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       const data = d.data();
       return {
         ...(data as Omit<AchievementRecord, 'earnedAt'>),
-        earnedAt: typeof data.earnedAt?.toDate === 'function' ? data.earnedAt.toDate().toISOString() : new Date().toISOString(),
+        earnedAt:
+          typeof data.earnedAt?.toDate === 'function'
+            ? data.earnedAt.toDate().toISOString()
+            : new Date().toISOString(),
       };
     });
-    writeLocal(LOCAL_KEYS.achievements, achievements);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, achPath);
   }
 
+  const existingAchKeys = new Set(achievements.map((a) => a.achievementKey));
+  for (const localAch of localAchievements) {
+    if (localAch.userId === 'local-athlete' && !existingAchKeys.has(localAch.achievementKey)) {
+      const migrated = await saveAchievement(localAch, uid);
+      achievements.push(migrated);
+      existingAchKeys.add(migrated.achievementKey);
+    }
+  }
+  writeLocal(LOCAL_KEYS.achievements, achievements);
+
   const recsPath = `users/${uid}/aiRecommendations`;
-  let aiRecommendations: AIRecommendation[] = localAiRecs;
+  let aiRecommendations: AIRecommendation[] = [];
   try {
     const q = query(
       collection(db, 'users', uid, 'aiRecommendations'),
@@ -266,22 +352,33 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       limit(50)
     );
     const snaps = await getDocs(q);
-    aiRecommendations = snaps.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          ...(data as Omit<AIRecommendation, 'createdAt'>),
-          createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
-        };
-      })
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    writeLocal(LOCAL_KEYS.aiRecs, aiRecommendations);
+    aiRecommendations = snaps.docs.map((d) => {
+      const data = d.data();
+      return {
+        ...(data as Omit<AIRecommendation, 'createdAt'>),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : new Date().toISOString(),
+      };
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, recsPath);
   }
 
+  const existingRecIds = new Set(aiRecommendations.map((r) => r.id));
+  for (const localRec of localAiRecs) {
+    if (localRec.userId === 'local-athlete' && !existingRecIds.has(sanitizeId(localRec.id))) {
+      const migrated = await saveAIRecommendation(localRec, uid);
+      aiRecommendations.push(migrated);
+      existingRecIds.add(migrated.id);
+    }
+  }
+  aiRecommendations.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  writeLocal(LOCAL_KEYS.aiRecs, aiRecommendations.slice(0, 50));
+
   const ovPath = `users/${uid}/scheduleOverrides`;
-  let scheduleOverrides: ScheduleOverride[] = localOverrides;
+  let scheduleOverrides: ScheduleOverride[] = [];
   try {
     const q = query(
       collection(db, 'users', uid, 'scheduleOverrides'),
@@ -293,21 +390,33 @@ export async function loadAllUserData(uid?: string | null): Promise<{
       const data = d.data();
       return {
         ...(data as Omit<ScheduleOverride, 'createdAt'>),
-        createdAt: typeof data.createdAt?.toDate === 'function' ? data.createdAt.toDate().toISOString() : new Date().toISOString(),
+        createdAt:
+          typeof data.createdAt?.toDate === 'function'
+            ? data.createdAt.toDate().toISOString()
+            : new Date().toISOString(),
       };
     });
-    writeLocal(LOCAL_KEYS.overrides, scheduleOverrides);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, ovPath);
   }
+
+  const existingOvIds = new Set(scheduleOverrides.map((o) => o.id));
+  for (const localOv of localOverrides) {
+    if (localOv.userId === 'local-athlete' && !existingOvIds.has(sanitizeId(localOv.id))) {
+      const migrated = await saveScheduleOverride(localOv, uid);
+      scheduleOverrides.push(migrated);
+      existingOvIds.add(migrated.id);
+    }
+  }
+  writeLocal(LOCAL_KEYS.overrides, scheduleOverrides.slice(0, 50));
 
   return {
     profile,
     sessions,
     weightLogs,
     achievements,
-    aiRecommendations,
-    scheduleOverrides,
+    aiRecommendations: aiRecommendations.slice(0, 50),
+    scheduleOverrides: scheduleOverrides.slice(0, 50),
   };
 }
 
@@ -316,23 +425,42 @@ export async function saveUserProfile(
   uid?: string | null,
   isCreate = false
 ): Promise<UserProfile> {
+  const safeNum = (val: unknown, min: number, max: number, fallback: number, decimals = 0) => {
+    const n = typeof val === 'number' ? val : Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    const clamped = Math.min(max, Math.max(min, n));
+    const factor = Math.pow(10, decimals);
+    return Math.round(clamped * factor) / factor;
+  };
+
+  const sanitizedGoals = (Array.isArray(profile.goals) ? profile.goals : DEFAULT_PROFILE.goals)
+    .filter((g): g is UserProfile['goals'][number] => typeof g === 'string' && g.trim().length > 0)
+    .slice(0, 6);
+  const sanitizedEquip = (
+    Array.isArray(profile.equipment) ? profile.equipment : DEFAULT_PROFILE.equipment
+  )
+    .filter((e): e is EquipmentId => typeof e === 'string' && e.trim().length > 0)
+    .slice(0, 25);
+
   const sanitized: UserProfile = {
     ...profile,
     uid: uid || profile.uid || 'local-athlete',
-    displayName: profile.displayName.trim().slice(0, 80) || 'Athlete',
-    age: Math.min(100, Math.max(13, Math.round(profile.age))),
-    heightCm: Math.min(250, Math.max(100, Math.round(profile.heightCm))),
-    weightKg: Math.min(300, Math.max(25, Math.round(profile.weightKg * 10) / 10)),
-    goals: profile.goals.slice(0, 6),
-    equipment: profile.equipment.slice(0, 25),
-    preferredDurationMin: Math.min(150, Math.max(30, Math.round(profile.preferredDurationMin))),
-    defaultRestSec: Math.min(300, Math.max(15, Math.round(profile.defaultRestSec))),
+    displayName: (profile.displayName || '').trim().slice(0, 80) || 'Athlete',
+    age: safeNum(profile.age, 13, 100, DEFAULT_PROFILE.age),
+    heightCm: safeNum(profile.heightCm, 100, 250, DEFAULT_PROFILE.heightCm),
+    weightKg: safeNum(profile.weightKg, 25, 300, DEFAULT_PROFILE.weightKg, 1),
+    experience: ensureExperience(profile.experience),
+    goals: sanitizedGoals.length > 0 ? sanitizedGoals : DEFAULT_PROFILE.goals,
+    equipment: sanitizedEquip.length > 0 ? sanitizedEquip : ['bodyweight'],
+    preferredDurationMin: safeNum(profile.preferredDurationMin, 30, 150, DEFAULT_PROFILE.preferredDurationMin),
+    defaultRestSec: safeNum(profile.defaultRestSec, 15, 300, DEFAULT_PROFILE.defaultRestSec),
+    soundEnabled: Boolean(profile.soundEnabled),
     updatedAt: new Date().toISOString(),
   };
 
   writeLocal(LOCAL_KEYS.profile, sanitized);
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}`;
     try {
       const ref = doc(db, 'users', uid);
@@ -399,41 +527,63 @@ export async function saveWorkoutSession(
   uid?: string | null
 ): Promise<WorkoutSession> {
   const cleanId = sanitizeId(session.id);
+  const clamp = (n: number, min: number, max: number) =>
+    Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : min;
+  const cleanStatus: WorkoutSession['status'] =
+    session.status === 'completed' || session.status === 'partial' || session.status === 'skipped'
+      ? session.status
+      : 'completed';
+
   const cleanSession: WorkoutSession = {
     ...session,
     id: cleanId,
     userId: uid || session.userId || 'local-athlete',
-    workoutTitle: session.workoutTitle.slice(0, 120),
-    notes: session.notes.slice(0, 1000),
-    exercises: session.exercises.slice(0, 10),
-    replacements: session.replacements.slice(0, 10),
+    dateIso: ensureIsoDate(session.dateIso),
+    dayOfWeek: ensureWeekday(session.dayOfWeek),
+    workoutTitle: (session.workoutTitle || '').trim().slice(0, 120) || 'B GYM Workout',
+    status: cleanStatus,
+    durationSec: clamp(session.durationSec, 0, 28800),
+    totalExercises: clamp(session.totalExercises, 0, 10),
+    completedExercises: clamp(session.completedExercises, 0, 10),
+    completedSets: clamp(session.completedSets, 0, 100),
+    totalReps: clamp(session.totalReps, 0, 2000),
+    totalVolumeKg: clamp(session.totalVolumeKg, 0, 200000),
+    notes: (session.notes || '').slice(0, 1000),
+    exercises: (Array.isArray(session.exercises) ? session.exercises : []).slice(0, 10),
+    replacements: (Array.isArray(session.replacements) ? session.replacements : []).slice(0, 10),
   };
 
   const existing = readLocal<WorkoutSession[]>(LOCAL_KEYS.sessions, []);
   const updated = [cleanSession, ...existing.filter((s) => s.id !== cleanId)];
   writeLocal(LOCAL_KEYS.sessions, updated);
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/sessions/${cleanId}`;
     try {
-      await setDoc(doc(db, 'users', uid, 'sessions', cleanId), {
-        id: cleanId,
-        userId: uid,
-        dateIso: cleanSession.dateIso,
-        dayOfWeek: cleanSession.dayOfWeek,
-        workoutTitle: cleanSession.workoutTitle,
-        status: cleanSession.status,
-        durationSec: cleanSession.durationSec,
-        totalExercises: cleanSession.totalExercises,
-        completedExercises: cleanSession.completedExercises,
-        completedSets: cleanSession.completedSets,
-        totalReps: cleanSession.totalReps,
-        totalVolumeKg: cleanSession.totalVolumeKg,
-        notes: cleanSession.notes,
-        exercises: cleanSession.exercises,
-        replacements: cleanSession.replacements,
-        createdAt: serverTimestamp(),
-      });
+      const ref = doc(db, 'users', uid, 'sessions', cleanId);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        await setDoc(ref, {
+          id: cleanId,
+          userId: uid,
+          dateIso: cleanSession.dateIso,
+          dayOfWeek: cleanSession.dayOfWeek,
+          workoutTitle: cleanSession.workoutTitle,
+          status: cleanSession.status,
+          durationSec: cleanSession.durationSec,
+          totalExercises: cleanSession.totalExercises,
+          completedExercises: cleanSession.completedExercises,
+          completedSets: cleanSession.completedSets,
+          totalReps: cleanSession.totalReps,
+          totalVolumeKg: cleanSession.totalVolumeKg,
+          notes: cleanSession.notes,
+          exercises: cleanSession.exercises,
+          replacements: cleanSession.replacements,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        await updateDoc(ref, { notes: cleanSession.notes });
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, path);
     }
@@ -447,12 +597,18 @@ export async function addBodyWeightLog(
   uid?: string | null
 ): Promise<BodyWeightLog> {
   const cleanId = sanitizeId(log.id);
+  const rawWeight = Number(log.weightKg);
+  const cleanWeight = Number.isFinite(rawWeight)
+    ? Math.min(300, Math.max(25, Math.round(rawWeight * 10) / 10))
+    : DEFAULT_PROFILE.weightKg;
+
   const cleanLog: BodyWeightLog = {
     ...log,
     id: cleanId,
     userId: uid || log.userId || 'local-athlete',
-    weightKg: Math.min(300, Math.max(25, Math.round(log.weightKg * 10) / 10)),
-    note: log.note.slice(0, 200),
+    dateIso: ensureIsoDate(log.dateIso),
+    weightKg: cleanWeight,
+    note: (log.note || '').slice(0, 200),
   };
 
   const existing = readLocal<BodyWeightLog[]>(LOCAL_KEYS.weightLogs, []);
@@ -461,7 +617,7 @@ export async function addBodyWeightLog(
   );
   writeLocal(LOCAL_KEYS.weightLogs, updated);
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/weightLogs/${cleanId}`;
     try {
       await setDoc(doc(db, 'users', uid, 'weightLogs', cleanId), {
@@ -489,6 +645,9 @@ export async function saveAchievement(
     ...ach,
     id: cleanId,
     userId: uid || ach.userId || 'local-athlete',
+    achievementKey: (ach.achievementKey || 'milestone').slice(0, 64),
+    title: (ach.title || '').trim().slice(0, 100) || 'Milestone Unlocked',
+    description: (ach.description || '').trim().slice(0, 240) || 'Training achievement unlocked.',
   };
 
   const existing = readLocal<AchievementRecord[]>(LOCAL_KEYS.achievements, []);
@@ -496,7 +655,7 @@ export async function saveAchievement(
     writeLocal(LOCAL_KEYS.achievements, [...existing, cleanAch]);
   }
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/achievements/${cleanId}`;
     try {
       const ref = doc(db, 'users', uid, 'achievements', cleanId);
@@ -505,9 +664,9 @@ export async function saveAchievement(
         await setDoc(ref, {
           id: cleanId,
           userId: uid,
-          achievementKey: cleanAch.achievementKey.slice(0, 64),
-          title: cleanAch.title.slice(0, 100),
-          description: cleanAch.description.slice(0, 240),
+          achievementKey: cleanAch.achievementKey,
+          title: cleanAch.title,
+          description: cleanAch.description,
           earnedAt: serverTimestamp(),
         });
       }
@@ -524,19 +683,34 @@ export async function saveAIRecommendation(
   uid?: string | null
 ): Promise<AIRecommendation> {
   const cleanId = sanitizeId(rec.id);
+  const cleanCategory: AIRecommendation['category'] =
+    rec.category === 'overload' ||
+    rec.category === 'recovery' ||
+    rec.category === 'volume' ||
+    rec.category === 'alternative'
+      ? rec.category
+      : 'overload';
+
   const cleanRec: AIRecommendation = {
     ...rec,
     id: cleanId,
     userId: uid || rec.userId || 'local-athlete',
-    title: rec.title.slice(0, 120),
-    reason: rec.reason.slice(0, 600),
-    targetExerciseId: rec.targetExerciseId.slice(0, 80),
+    dateIso: ensureIsoDate(rec.dateIso),
+    category: cleanCategory,
+    title: (rec.title || '').trim().slice(0, 120) || 'Training Progression Suggestion',
+    reason:
+      (rec.reason || '').trim().slice(0, 600) ||
+      'Maintain controlled technique and steady progressive overload.',
+    targetExerciseId: (rec.targetExerciseId || '').slice(0, 80),
   };
 
   const existing = readLocal<AIRecommendation[]>(LOCAL_KEYS.aiRecs, []);
-  writeLocal(LOCAL_KEYS.aiRecs, [cleanRec, ...existing.filter((r) => r.id !== cleanId)].slice(0, 50));
+  writeLocal(
+    LOCAL_KEYS.aiRecs,
+    [cleanRec, ...existing.filter((r) => r.id !== cleanId)].slice(0, 50)
+  );
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/aiRecommendations/${cleanId}`;
     try {
       await setDoc(doc(db, 'users', uid, 'aiRecommendations', cleanId), {
@@ -570,12 +744,14 @@ export async function updateAIRecommendationStatus(
     existing.map((r) => (r.id === cleanId ? { ...r, status } : r))
   );
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/aiRecommendations/${cleanId}`;
     try {
-      await updateDoc(doc(db, 'users', uid, 'aiRecommendations', cleanId), {
-        status,
-      });
+      const ref = doc(db, 'users', uid, 'aiRecommendations', cleanId);
+      const snap = await getDoc(ref);
+      if (snap.exists() && snap.data().status === 'pending') {
+        await updateDoc(ref, { status });
+      }
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
@@ -587,17 +763,29 @@ export async function saveScheduleOverride(
   uid?: string | null
 ): Promise<ScheduleOverride> {
   const cleanId = sanitizeId(override.id);
+  const cleanAction: ScheduleOverride['action'] =
+    override.action === 'rescheduled' || override.action === 'skipped'
+      ? override.action
+      : 'rescheduled';
+
   const cleanOv: ScheduleOverride = {
     ...override,
     id: cleanId,
     userId: uid || override.userId || 'local-athlete',
-    reason: override.reason.slice(0, 400),
+    originalDateIso: ensureIsoDate(override.originalDateIso),
+    targetDateIso: ensureIsoDate(override.targetDateIso),
+    workoutDay: ensureWeekday(override.workoutDay),
+    action: cleanAction,
+    reason: (override.reason || '').slice(0, 400),
   };
 
   const existing = readLocal<ScheduleOverride[]>(LOCAL_KEYS.overrides, []);
-  writeLocal(LOCAL_KEYS.overrides, [cleanOv, ...existing.filter((o) => o.id !== cleanId)].slice(0, 50));
+  writeLocal(
+    LOCAL_KEYS.overrides,
+    [cleanOv, ...existing.filter((o) => o.id !== cleanId)].slice(0, 50)
+  );
 
-  if (uid && auth.currentUser?.emailVerified) {
+  if (uid && auth.currentUser?.uid === uid && auth.currentUser?.emailVerified) {
     const path = `users/${uid}/scheduleOverrides/${cleanId}`;
     try {
       await setDoc(doc(db, 'users', uid, 'scheduleOverrides', cleanId), {
@@ -616,6 +804,16 @@ export async function saveScheduleOverride(
   }
 
   return cleanOv;
+}
+
+export function clearUserCacheOnSignOut(): void {
+  localStorage.removeItem(LOCAL_KEYS.profile);
+  localStorage.removeItem(LOCAL_KEYS.sessions);
+  localStorage.removeItem(LOCAL_KEYS.weightLogs);
+  localStorage.removeItem(LOCAL_KEYS.achievements);
+  localStorage.removeItem(LOCAL_KEYS.aiRecs);
+  localStorage.removeItem(LOCAL_KEYS.overrides);
+  localStorage.removeItem(LOCAL_KEYS.activeDraft);
 }
 
 export function clearAllLocalData(): void {

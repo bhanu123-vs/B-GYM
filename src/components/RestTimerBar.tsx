@@ -27,6 +27,9 @@ function playChime() {
       osc.start(now + idx * 0.14);
       osc.stop(now + idx * 0.14 + 0.4);
     });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 900);
   } catch {
     // Audio playback blocked or unsupported
   }
@@ -42,20 +45,25 @@ export const RestTimerBar: React.FC<RestTimerBarProps> = ({
   const [running, setRunning] = useState(false);
   const [completedAlert, setCompletedAlert] = useState(false);
   const chimePlayedRef = useRef(false);
+  const lastTriggerRef = useRef(triggerKey);
 
   useEffect(() => {
     setDuration(defaultSeconds);
-    if (!running) setRemaining(defaultSeconds);
-  }, [defaultSeconds]);
+    if (!running && triggerKey === lastTriggerRef.current) {
+      setRemaining(defaultSeconds);
+    }
+  }, [defaultSeconds, running, triggerKey]);
 
   useEffect(() => {
-    if (triggerKey > 0) {
-      setRemaining(duration);
+    if (triggerKey > 0 && triggerKey !== lastTriggerRef.current) {
+      lastTriggerRef.current = triggerKey;
+      setDuration(defaultSeconds);
+      setRemaining(defaultSeconds);
       setRunning(true);
       setCompletedAlert(false);
       chimePlayedRef.current = false;
     }
-  }, [triggerKey]);
+  }, [triggerKey, defaultSeconds]);
 
   useEffect(() => {
     if (!running) return;

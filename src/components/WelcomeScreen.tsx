@@ -5,11 +5,13 @@ import { BGymLogo } from './BGymLogo';
 interface WelcomeScreenProps {
   todayTitle: string;
   onEnter: () => void;
+  onOpenAuth?: () => void;
 }
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   todayTitle,
   onEnter,
+  onOpenAuth,
 }) => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#07090D] p-4 overflow-y-auto">
@@ -60,16 +62,27 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-800">
             <span className="text-xs text-slate-400">
-              Works immediately offline or syncs across devices with Google Sign-In.
+              Train as a guest offline or create an account to sync across devices.
             </span>
-            <button
-              type="button"
-              onClick={onEnter}
-              className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
-            >
-              Enter Gym Dashboard
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {onOpenAuth && (
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#090D13] hover:border-cyan-500/50 px-5 py-3 text-sm font-semibold text-slate-100 transition-colors cursor-pointer"
+                >
+                  Sign In / Create Account
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onEnter}
+                className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 px-6 py-3 text-sm font-bold text-slate-950 transition-colors cursor-pointer"
+              >
+                Enter Gym Dashboard
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
