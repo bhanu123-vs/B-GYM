@@ -79,6 +79,7 @@ export type FitnessGoal =
 
 export type MovementRigType =
   | 'incline_db_press'
+  | 'incline_db_fly'
   | 'flat_db_press'
   | 'machine_chest_press'
   | 'cable_fly_low_high'

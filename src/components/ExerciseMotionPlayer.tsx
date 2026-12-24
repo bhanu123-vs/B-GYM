@@ -871,12 +871,13 @@ function selectPlateForExercise(exercise: Exercise): AnatomicalPlateConfig {
     case 'machine_chest_press':
       return ANATOMICAL_PLATES.chest;
 
+    case 'incline_db_fly':
+      return ANATOMICAL_PLATES.incline_db_fly;
+
     case 'cable_fly_low_high':
     case 'cable_fly_mid':
     case 'cable_fly_high_low':
-      return exercise.id === 'incline_dumbbell_fly'
-        ? ANATOMICAL_PLATES.incline_db_fly
-        : ANATOMICAL_PLATES.cable_fly;
+      return ANATOMICAL_PLATES.cable_fly;
 
     case 'push_ups':
       return ANATOMICAL_PLATES.push_ups;

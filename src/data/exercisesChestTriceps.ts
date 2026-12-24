@@ -237,7 +237,7 @@ export const CHEST_TRICEPS_EXERCISES: Exercise[] = [
     citations: [
       { source: 'ExRx.net', title: 'Dumbbell Incline Fly', url: 'https://exrx.net/WeightExercises/PectoralClavicular/DBInclineFly' },
     ],
-    rigType: 'cable_fly_low_high',
+    rigType: 'incline_db_fly',
   },
   {
     id: 'flat_dumbbell_press',
