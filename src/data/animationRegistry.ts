@@ -3,6 +3,9 @@ import { MorphAnchor } from '../components/MorphMotionCanvas';
 
 export type AnimationPlateId =
   | 'chest'
+  | 'incline_db_press'
+  | 'decline_press'
+  | 'decline_db_press'
   | 'cable_fly'
   | 'incline_db_fly'
   | 'push_ups'
@@ -10,15 +13,19 @@ export type AnimationPlateId =
   | 'back_pulldown'
   | 'straight_arm_pulldown'
   | 'back_row'
+  | 'back_extension'
   | 'shrugs'
+  | 'barbell_shrug'
   | 'shoulders'
   | 'lateral_raise'
   | 'front_raise'
   | 'face_pull'
   | 'reverse_fly'
   | 'biceps'
+  | 'bayesian_curl'
   | 'concentration_curl'
   | 'wrist_curl'
+  | 'reverse_wrist_curl'
   | 'farmers_carry'
   | 'triceps'
   | 'overhead_triceps'
@@ -32,7 +39,9 @@ export type AnimationPlateId =
   | 'hip_thrust'
   | 'glute_bridge'
   | 'leg_curl'
+  | 'seated_leg_curl'
   | 'calves'
+  | 'seated_calf_raise'
   | 'core'
   | 'ab_crunch'
   | 'reverse_crunch'
@@ -98,6 +107,79 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.10, 0.77], b: [0.10, 0.77] },
       { a: [0.25, 0.87], b: [0.25, 0.87] },
       { a: [0.80, 0.30], b: [0.80, 0.30] },
+    ],
+  },
+  incline_db_press: {
+    id: 'incline_db_press',
+    title: 'Incline Dumbbell Bench Press Mechanics',
+    imageSrc: '/src/assets/images/anim_incline_db_press_1798123390063.jpg',
+    isLightBg: false,
+    leftLabel: 'Upper-Chest Stretch',
+    rightLabel: 'Vertical Lockout',
+    leftPhase: 'Lower Dumbbells Beside Upper Chest on 30° Bench',
+    rightPhase: 'Drive Dumbbells Straight Up Above Upper Chest',
+    anchors: [
+      { a: [0.24, 0.36], b: [0.39, 0.13], weight: 1.6 },
+      { a: [0.64, 0.34], b: [0.58, 0.13], weight: 1.6 },
+      { a: [0.29, 0.51], b: [0.38, 0.30], weight: 1.4 },
+      { a: [0.60, 0.46], b: [0.58, 0.30], weight: 1.4 },
+      { a: [0.36, 0.27], b: [0.36, 0.27] },
+      { a: [0.44, 0.37], b: [0.44, 0.37] },
+      { a: [0.52, 0.47], b: [0.52, 0.47] },
+      { a: [0.58, 0.58], b: [0.58, 0.58] },
+      { a: [0.71, 0.68], b: [0.71, 0.68] },
+      { a: [0.89, 0.68], b: [0.89, 0.68] },
+      { a: [0.73, 0.90], b: [0.73, 0.90] },
+      { a: [0.89, 0.83], b: [0.89, 0.83] },
+      { a: [0.28, 0.72], b: [0.28, 0.72] },
+    ],
+  },
+  decline_press: {
+    id: 'decline_press',
+    title: 'Decline Barbell Bench Press Mechanics',
+    imageSrc: '/src/assets/images/anim_decline_barbell_press_1798123075857.jpg',
+    isLightBg: false,
+    leftLabel: 'Lower-Chest Stretch',
+    rightLabel: 'Vertical Lockout',
+    leftPhase: 'Control Barbell Down to Lower Chest Line',
+    rightPhase: 'Drive Press Straight Up Locking Elbows',
+    anchors: [
+      { a: [0.35, 0.45], b: [0.35, 0.28], weight: 1.7 },
+      { a: [0.33, 0.35], b: [0.33, 0.18], weight: 1.5 },
+      { a: [0.42, 0.50], b: [0.40, 0.36], weight: 1.5 },
+      { a: [0.41, 0.62], b: [0.36, 0.47], weight: 1.4 },
+      { a: [0.16, 0.69], b: [0.16, 0.69] },
+      { a: [0.28, 0.62], b: [0.28, 0.62] },
+      { a: [0.44, 0.64], b: [0.44, 0.64] },
+      { a: [0.57, 0.57], b: [0.57, 0.57] },
+      { a: [0.73, 0.46], b: [0.73, 0.46] },
+      { a: [0.86, 0.52], b: [0.86, 0.52] },
+      { a: [0.89, 0.78], b: [0.89, 0.78] },
+      { a: [0.13, 0.80], b: [0.13, 0.80] },
+    ],
+  },
+  decline_db_press: {
+    id: 'decline_db_press',
+    title: 'Decline Dumbbell Bench Press Mechanics',
+    imageSrc: '/src/assets/images/anim_decline_db_press_1798123391382.jpg',
+    isLightBg: false,
+    leftLabel: 'Lower-Chest Stretch',
+    rightLabel: 'Vertical Lockout',
+    leftPhase: 'Control Dumbbells Down to Lower Chest on Decline Bench',
+    rightPhase: 'Drive Dumbbells Straight Up Above Lower Chest',
+    anchors: [
+      { a: [0.24, 0.46], b: [0.25, 0.22], weight: 1.6 },
+      { a: [0.43, 0.50], b: [0.37, 0.22], weight: 1.6 },
+      { a: [0.43, 0.62], b: [0.36, 0.42], weight: 1.4 },
+      { a: [0.32, 0.58], b: [0.27, 0.41], weight: 1.4 },
+      { a: [0.14, 0.68], b: [0.14, 0.68] },
+      { a: [0.28, 0.58], b: [0.28, 0.58] },
+      { a: [0.48, 0.59], b: [0.48, 0.59] },
+      { a: [0.60, 0.52], b: [0.60, 0.52] },
+      { a: [0.74, 0.43], b: [0.74, 0.43] },
+      { a: [0.88, 0.50], b: [0.88, 0.50] },
+      { a: [0.89, 0.72], b: [0.89, 0.72] },
+      { a: [0.14, 0.81], b: [0.14, 0.81] },
     ],
   },
   cable_fly: {
@@ -269,6 +351,29 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.72, 0.87], b: [0.72, 0.87] },
     ],
   },
+  back_extension: {
+    id: 'back_extension',
+    title: '45° Roman Chair Back Extension Mechanics',
+    imageSrc: '/src/assets/images/anim_back_extension_1798123080192.jpg',
+    isLightBg: false,
+    leftLabel: 'Hinged Lower Depth',
+    rightLabel: 'Neutral Spine Lockout',
+    leftPhase: 'Hinge Forward From Hips Keeping Spine Neutral',
+    rightPhase: 'Extend Hips Up to Straight Diagonal Line',
+    anchors: [
+      { a: [0.87, 0.25], b: [0.81, 0.15], weight: 1.7 },
+      { a: [0.73, 0.31], b: [0.69, 0.23], weight: 1.5 },
+      { a: [0.77, 0.44], b: [0.76, 0.34], weight: 1.4 },
+      { a: [0.60, 0.39], b: [0.58, 0.37], weight: 1.2 },
+      { a: [0.46, 0.49], b: [0.46, 0.49] },
+      { a: [0.37, 0.61], b: [0.37, 0.61] },
+      { a: [0.25, 0.74], b: [0.25, 0.74] },
+      { a: [0.18, 0.80], b: [0.18, 0.80] },
+      { a: [0.14, 0.88], b: [0.14, 0.88] },
+      { a: [0.86, 0.88], b: [0.86, 0.88] },
+      { a: [0.48, 0.88], b: [0.48, 0.88] },
+    ],
+  },
   shrugs: {
     id: 'shrugs',
     title: 'Standing Scapular Elevation Shrug Mechanics',
@@ -294,6 +399,34 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.55, 0.72], b: [0.55, 0.72] },
       { a: [0.42, 0.92], b: [0.42, 0.92] },
       { a: [0.58, 0.91], b: [0.58, 0.91] },
+    ],
+  },
+  barbell_shrug: {
+    id: 'barbell_shrug',
+    title: 'Standing Barbell Shrug Scapular Elevation Mechanics',
+    imageSrc: '/src/assets/images/anim_barbell_shrug_1798123393073.jpg',
+    isLightBg: false,
+    leftLabel: 'Depressed Traps Start',
+    rightLabel: 'Peak Shrug Elevation',
+    leftPhase: 'Hold Barbell in Front of Thighs With Straight Arms',
+    rightPhase: 'Elevate Upper Traps Straight Toward Ears & Pause',
+    anchors: [
+      { a: [0.36, 0.19], b: [0.36, 0.16], weight: 1.6 },
+      { a: [0.49, 0.19], b: [0.49, 0.16], weight: 1.6 },
+      { a: [0.33, 0.26], b: [0.33, 0.22], weight: 1.4 },
+      { a: [0.53, 0.26], b: [0.53, 0.22], weight: 1.4 },
+      { a: [0.35, 0.53], b: [0.35, 0.50], weight: 1.3 },
+      { a: [0.56, 0.51], b: [0.56, 0.48], weight: 1.3 },
+      { a: [0.18, 0.54], b: [0.18, 0.51], weight: 1.2 },
+      { a: [0.71, 0.50], b: [0.71, 0.47], weight: 1.2 },
+      { a: [0.43, 0.11], b: [0.43, 0.11] },
+      { a: [0.44, 0.30], b: [0.44, 0.30] },
+      { a: [0.45, 0.44], b: [0.45, 0.44] },
+      { a: [0.45, 0.55], b: [0.45, 0.55] },
+      { a: [0.41, 0.72], b: [0.41, 0.72] },
+      { a: [0.51, 0.72], b: [0.51, 0.72] },
+      { a: [0.37, 0.92], b: [0.37, 0.92] },
+      { a: [0.54, 0.91], b: [0.54, 0.91] },
     ],
   },
   shoulders: {
@@ -440,6 +573,31 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.58, 0.88], b: [0.58, 0.88] },
     ],
   },
+  bayesian_curl: {
+    id: 'bayesian_curl',
+    title: 'Standing Behind-Torso Bayesian Cable Curl',
+    imageSrc: '/src/assets/images/anim_bayesian_curl_1798123077315.jpg',
+    isLightBg: false,
+    leftLabel: 'Stretched Behind Torso',
+    rightLabel: 'Peak Cable Flexion',
+    leftPhase: 'Keep Upper Arm Behind Body Under Low Cable Pull',
+    rightPhase: 'Curl Forearm Forward Against Constant Cable Tension',
+    anchors: [
+      { a: [0.51, 0.54], b: [0.81, 0.36], arc: [0.06, 0.08], weight: 1.8 },
+      { a: [0.56, 0.41], b: [0.71, 0.39], weight: 1.4 },
+      { a: [0.38, 0.68], b: [0.63, 0.52], weight: 1.3 },
+      { a: [0.14, 0.08], b: [0.14, 0.08] },
+      { a: [0.23, 0.82], b: [0.23, 0.82] },
+      { a: [0.14, 0.90], b: [0.14, 0.90] },
+      { a: [0.71, 0.17], b: [0.71, 0.17] },
+      { a: [0.69, 0.29], b: [0.69, 0.29] },
+      { a: [0.68, 0.49], b: [0.68, 0.49] },
+      { a: [0.65, 0.68], b: [0.65, 0.68] },
+      { a: [0.79, 0.68], b: [0.79, 0.68] },
+      { a: [0.60, 0.90], b: [0.60, 0.90] },
+      { a: [0.85, 0.92], b: [0.85, 0.92] },
+    ],
+  },
   concentration_curl: {
     id: 'concentration_curl',
     title: 'Seated Single-Arm Concentration Curl Mechanics',
@@ -487,6 +645,28 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.58, 0.93], b: [0.58, 0.93] },
       { a: [0.83, 0.85], b: [0.83, 0.85] },
       { a: [0.16, 0.72], b: [0.16, 0.72] },
+    ],
+  },
+  reverse_wrist_curl: {
+    id: 'reverse_wrist_curl',
+    title: 'Reverse Wrist Curl (Wrist Extension) Mechanics',
+    imageSrc: '/src/assets/images/anim_reverse_wrist_curl_v2_1798123389925.jpg',
+    isLightBg: false,
+    leftLabel: 'Flexed Down Start',
+    rightLabel: 'Extended Knuckles Up',
+    leftPhase: 'Pin Forearm Flat Palm-Down & Lower Dumbbell Past Bench',
+    rightPhase: 'Extend Only the Wrist Upward Contracting Forearm Extensors',
+    anchors: [
+      { a: [0.76, 0.67], b: [0.77, 0.29], arc: [0.07, -0.02], weight: 1.8 },
+      { a: [0.76, 0.56], b: [0.80, 0.39], arc: [0.04, 0.0], weight: 1.7 },
+      { a: [0.69, 0.45], b: [0.69, 0.45], weight: 1.4 },
+      { a: [0.16, 0.47], b: [0.16, 0.47] },
+      { a: [0.35, 0.45], b: [0.35, 0.45] },
+      { a: [0.53, 0.45], b: [0.53, 0.45] },
+      { a: [0.12, 0.16], b: [0.12, 0.16] },
+      { a: [0.15, 0.56], b: [0.15, 0.56] },
+      { a: [0.57, 0.56], b: [0.57, 0.56] },
+      { a: [0.46, 0.85], b: [0.46, 0.85] },
     ],
   },
   farmers_carry: {
@@ -789,6 +969,29 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.74, 0.70], b: [0.74, 0.70] },
     ],
   },
+  seated_leg_curl: {
+    id: 'seated_leg_curl',
+    title: 'Seated Hamstring Leg Curl Machine Mechanics',
+    imageSrc: '/src/assets/images/anim_seated_leg_curl_1798123079172.jpg',
+    isLightBg: false,
+    leftLabel: 'Extended Hamstring Stretch',
+    rightLabel: 'Peak 90° Heel Curl',
+    leftPhase: 'Brace Thighs Under Lap Pad & Extend Legs Straight',
+    rightPhase: 'Pull Heels Down & Back Underneath Seat',
+    anchors: [
+      { a: [0.90, 0.61], b: [0.79, 0.83], arc: [0.04, 0.05], weight: 1.8 },
+      { a: [0.88, 0.60], b: [0.76, 0.78], arc: [0.04, 0.05], weight: 1.6 },
+      { a: [0.77, 0.57], b: [0.71, 0.70], weight: 1.4 },
+      { a: [0.31, 0.16], b: [0.31, 0.16] },
+      { a: [0.31, 0.34], b: [0.31, 0.34] },
+      { a: [0.35, 0.60], b: [0.35, 0.60] },
+      { a: [0.54, 0.53], b: [0.54, 0.53] },
+      { a: [0.66, 0.53], b: [0.66, 0.53] },
+      { a: [0.20, 0.89], b: [0.20, 0.89] },
+      { a: [0.65, 0.89], b: [0.65, 0.89] },
+      { a: [0.18, 0.32], b: [0.18, 0.32] },
+    ],
+  },
   calves: {
     id: 'calves',
     title: 'Gastrocnemius & Soleus Plantarflexion Mechanics',
@@ -807,6 +1010,29 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.54, 0.88], b: [0.54, 0.88] },
       { a: [0.42, 0.90], b: [0.42, 0.90] },
       { a: [0.62, 0.94], b: [0.62, 0.94] },
+    ],
+  },
+  seated_calf_raise: {
+    id: 'seated_calf_raise',
+    title: 'Seated Calf Raise Machine (Soleus Focus)',
+    imageSrc: '/src/assets/images/anim_seated_calf_raise_1798123081070.jpg',
+    isLightBg: false,
+    leftLabel: 'Deep Heel Drop',
+    rightLabel: 'Peak Calf Lift',
+    leftPhase: 'Lower Heels Below Footplate Under Thigh Pad',
+    rightPhase: 'Press High Onto Balls of Feet Lifting Lever',
+    anchors: [
+      { a: [0.42, 0.81], b: [0.42, 0.74], weight: 1.7 },
+      { a: [0.45, 0.66], b: [0.45, 0.60], weight: 1.4 },
+      { a: [0.49, 0.49], b: [0.49, 0.44], weight: 1.5 },
+      { a: [0.52, 0.39], b: [0.52, 0.35], weight: 1.3 },
+      { a: [0.31, 0.74], b: [0.31, 0.74] },
+      { a: [0.35, 0.76], b: [0.35, 0.76] },
+      { a: [0.72, 0.57], b: [0.72, 0.57] },
+      { a: [0.71, 0.37], b: [0.71, 0.37] },
+      { a: [0.69, 0.14], b: [0.69, 0.14] },
+      { a: [0.20, 0.90], b: [0.20, 0.90] },
+      { a: [0.84, 0.90], b: [0.84, 0.90] },
     ],
   },
   core: {
@@ -978,10 +1204,8 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   incline_dumbbell_press: {
     exerciseId: 'incline_dumbbell_press',
     rigType: 'incline_db_press',
-    plateId: 'chest',
-    matchType: 'equipment_pending',
-    title: 'Incline Press Mechanics (Flat Bench Reference)',
-    equipmentNote: 'Pressing mechanics match; dedicated 30° incline dumbbell bench plate queued.',
+    plateId: 'incline_db_press',
+    matchType: 'dedicated',
   },
   incline_machine_chest_press: {
     exerciseId: 'incline_machine_chest_press',
@@ -1049,18 +1273,14 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   decline_chest_press: {
     exerciseId: 'decline_chest_press',
     rigType: 'decline_press',
-    plateId: 'chest',
-    matchType: 'equipment_pending',
-    title: 'Decline Press Path (Flat Bench Reference)',
-    equipmentNote: 'Dedicated decline-angle barbell bench plate queued (prior generated draft rejected for anatomy artifact).',
+    plateId: 'decline_press',
+    matchType: 'dedicated',
   },
   decline_dumbbell_press: {
     exerciseId: 'decline_dumbbell_press',
     rigType: 'decline_db_press',
-    plateId: 'chest',
-    matchType: 'equipment_pending',
-    title: 'Decline Dumbbell Press Path (Flat Bench Reference)',
-    equipmentNote: 'Dedicated decline-angle dumbbell bench plate queued.',
+    plateId: 'decline_db_press',
+    matchType: 'dedicated',
   },
 
   // TRICEPS (7)
@@ -1173,18 +1393,14 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   barbell_shrugs: {
     exerciseId: 'barbell_shrugs',
     rigType: 'shrugs',
-    plateId: 'shrugs',
-    matchType: 'shared_biomechanics',
-    title: 'Standing Scapular Shrug (Dumbbell Visual Reference)',
-    equipmentNote: 'Scapular elevation biomechanics exact; barbell-specific plate queued.',
+    plateId: 'barbell_shrug',
+    matchType: 'dedicated',
   },
   back_extensions: {
     exerciseId: 'back_extensions',
     rigType: 'back_extension',
-    plateId: 'hinge',
-    matchType: 'equipment_pending',
-    title: 'Posterior Chain Hinge (RDL Reference)',
-    equipmentNote: 'Hip-hinge spinal extensor mechanics match; 45° Roman chair plate queued.',
+    plateId: 'back_extension',
+    matchType: 'dedicated',
   },
 
   // BICEPS (8)
@@ -1197,10 +1413,8 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   bayesian_cable_curls: {
     exerciseId: 'bayesian_cable_curls',
     rigType: 'bayesian_curl',
-    plateId: 'biceps',
-    matchType: 'equipment_pending',
-    title: 'Behind-Body Cable Curl (Standing Curl Reference)',
-    equipmentNote: 'Elbow flexion mechanics match; dedicated behind-torso cable pulley plate queued.',
+    plateId: 'bayesian_curl',
+    matchType: 'dedicated',
   },
   drag_curls: {
     exerciseId: 'drag_curls',
@@ -1250,14 +1464,8 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   reverse_wrist_curls: {
     exerciseId: 'reverse_wrist_curls',
     rigType: 'reverse_wrist_curl',
-    plateId: 'wrist_curl',
-    matchType: 'equipment_pending',
-    title: 'Wrist Extension Mechanics (Palm-Up Reference)',
-    leftLabel: 'Flexed Down Start',
-    rightLabel: 'Extended Knuckles Up',
-    leftPhase: 'Anchor Forearms Palms-Down & Lower Knuckles',
-    rightPhase: 'Extend Wrists Upward Against Gravity',
-    equipmentNote: 'Dedicated palm-down wrist extension plate queued (current image shows palm-up grip).',
+    plateId: 'reverse_wrist_curl',
+    matchType: 'dedicated',
   },
   farmers_carries: {
     exerciseId: 'farmers_carries',
@@ -1411,10 +1619,8 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   seated_leg_curls: {
     exerciseId: 'seated_leg_curls',
     rigType: 'leg_curl',
-    plateId: 'leg_curl',
-    matchType: 'equipment_pending',
-    title: 'Knee-Flexion Curl (Lying Machine Reference)',
-    equipmentNote: 'Hamstring knee flexion matches; seated leg curl machine plate queued.',
+    plateId: 'seated_leg_curl',
+    matchType: 'dedicated',
   },
   good_mornings: {
     exerciseId: 'good_mornings',
@@ -1453,10 +1659,8 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   seated_calf_raises: {
     exerciseId: 'seated_calf_raises',
     rigType: 'calf_raise_seated',
-    plateId: 'calves',
-    matchType: 'equipment_pending',
-    title: 'Seated Calf Raise (Standing Plantarflexion Reference)',
-    equipmentNote: 'Ankle plantarflexion mechanics match; bent-knee seated calf machine plate queued.',
+    plateId: 'seated_calf_raise',
+    matchType: 'dedicated',
   },
   leg_press_calf_raises: {
     exerciseId: 'leg_press_calf_raises',

@@ -57,6 +57,16 @@ const mustNotEqual: Array<[string, string, string]> = [
   ['leg_press_calf_raises', 'calves', 'Leg Press Calf Raises must not use standing calf raise plate'],
   ['leg_press', 'squat', 'Leg Press must not use squat plate'],
   ['leg_extensions', 'squat', 'Leg Extensions must not use squat plate'],
+  ['decline_chest_press', 'chest', 'Decline Chest Press must not use flat bench plate'],
+  ['decline_dumbbell_press', 'chest', 'Decline Dumbbell Press must not use flat bench plate'],
+  ['bayesian_cable_curls', 'biceps', 'Bayesian Cable Curls must not use standing curl plate'],
+  ['seated_leg_curls', 'leg_curl', 'Seated Leg Curls must not use lying leg curl plate'],
+  ['seated_calf_raises', 'calves', 'Seated Calf Raises must not use standing calf raise plate'],
+  ['back_extensions', 'hinge', 'Back Extensions must not use standing RDL plate'],
+  ['reverse_wrist_curls', 'wrist_curl', 'Reverse Wrist Curls must not use palm-up wrist flexion plate'],
+  ['incline_dumbbell_press', 'chest', 'Incline Dumbbell Press must not use flat bench plate'],
+  ['decline_dumbbell_press', 'decline_press', 'Decline Dumbbell Press must use dedicated DB decline plate'],
+  ['barbell_shrugs', 'shrugs', 'Barbell Shrugs must use dedicated barbell shrug plate'],
 ];
 
 const forbiddenFailures: string[] = [];
@@ -80,6 +90,7 @@ assert.equal(orphanedRegistry.length, 0, `Orphaned registry entries: ${orphanedR
 assert.equal(rigMismatches.length, 0, `rigType mismatches: ${rigMismatches.join('; ')}`);
 assert.equal(missingAssets.length, 0, `Missing image assets: ${missingAssets.join('; ')}`);
 assert.equal(forbiddenFailures.length, 0, `Forbidden mappings: ${forbiddenFailures.join('; ')}`);
+assert.equal(pending, 0, `Expected zero equipment_pending exercises, got ${pending}`);
 
 console.log(
   JSON.stringify(
