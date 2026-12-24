@@ -45,10 +45,10 @@ const mustNotEqual: Array<[string, string, string]> = [
   ['dumbbell_shrugs', 'back_row', 'Dumbbell Shrugs must not use row plate'],
   ['barbell_shrugs', 'back_row', 'Barbell Shrugs must not use row plate'],
   ['concentration_curls', 'biceps', 'Concentration Curls must not use standing curl plate'],
-  ['reverse_crunches', 'core', 'Reverse Crunches must not use cable crunch plate'],
-  ['dead_bugs', 'core', 'Dead Bugs must not use cable crunch plate'],
+  ['reverse_crunches', 'cable_crunch', 'Reverse Crunches must not use cable crunch plate'],
+  ['dead_bugs', 'cable_crunch', 'Dead Bugs must not use cable crunch plate'],
   ['controlled_abdominal_crunches', 'reverse_crunch', 'Ab Crunches must not use reverse crunch plate'],
-  ['cable_woodchoppers', 'core', 'Cable Woodchoppers must not use cable crunch plate'],
+  ['cable_woodchoppers', 'cable_crunch', 'Cable Woodchoppers must not use cable crunch plate'],
   ['side_planks', 'plank', 'Side Planks must not use regular plank plate'],
   ['bulgarian_split_squats', 'squat', 'Bulgarian Split Squats must not use regular squat plate'],
   ['good_mornings', 'hinge', 'Good Mornings must not use RDL plate'],
@@ -67,6 +67,8 @@ const mustNotEqual: Array<[string, string, string]> = [
   ['incline_dumbbell_press', 'chest', 'Incline Dumbbell Press must not use flat bench plate'],
   ['decline_dumbbell_press', 'decline_press', 'Decline Dumbbell Press must use dedicated DB decline plate'],
   ['barbell_shrugs', 'shrugs', 'Barbell Shrugs must use dedicated barbell shrug plate'],
+  ['cable_crunches', 'ab_crunch', 'Cable Crunches must not use floor ab crunch plate'],
+  ['cable_crunches', 'reverse_crunch', 'Cable Crunches must not use floor reverse crunch plate'],
 ];
 
 const forbiddenFailures: string[] = [];
@@ -85,6 +87,18 @@ for (const b of Object.values(EXERCISE_ANIMATION_REGISTRY)) {
   else pending++;
 }
 
+assert.equal(
+  EXERCISE_ANIMATION_REGISTRY['cable_crunches']?.plateId,
+  'cable_crunch',
+  'Cable Crunches must bind to dedicated cable_crunch plate'
+);
+
+const usedPlates = new Set(Object.values(EXERCISE_ANIMATION_REGISTRY).map((b) => b.plateId));
+const unusedPlates = Object.keys(ANATOMICAL_PLATES).filter(
+  (id) => !usedPlates.has(id as keyof typeof ANATOMICAL_PLATES)
+);
+assert.equal(unusedPlates.length, 0, `Unused animation plates: ${unusedPlates.join(', ')}`);
+
 assert.equal(missingRegistry.length, 0, `Missing registry entries: ${missingRegistry.join(', ')}`);
 assert.equal(orphanedRegistry.length, 0, `Orphaned registry entries: ${orphanedRegistry.join(', ')}`);
 assert.equal(rigMismatches.length, 0, `rigType mismatches: ${rigMismatches.join('; ')}`);
@@ -98,6 +112,7 @@ console.log(
       status: 'PASS',
       totalExercises: ALL_EXERCISES.length,
       totalPlates: Object.keys(ANATOMICAL_PLATES).length,
+      unusedPlates: unusedPlates.length,
       dedicated,
       sharedBiomechanics: shared,
       equipmentPending: pending,

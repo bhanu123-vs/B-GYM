@@ -42,7 +42,7 @@ export type AnimationPlateId =
   | 'seated_leg_curl'
   | 'calves'
   | 'seated_calf_raise'
-  | 'core'
+  | 'cable_crunch'
   | 'ab_crunch'
   | 'reverse_crunch'
   | 'dead_bug'
@@ -1035,26 +1035,33 @@ export const ANATOMICAL_PLATES: Record<AnimationPlateId, AnatomicalPlateConfig> 
       { a: [0.84, 0.90], b: [0.84, 0.90] },
     ],
   },
-  core: {
-    id: 'core',
+  cable_crunch: {
+    id: 'cable_crunch',
     title: 'Kneeling Rope Cable Crunch Mechanics',
     imageSrc: '/src/assets/images/anim_core_crunch_1797174497087.jpg',
     isLightBg: false,
-    leftLabel: 'Ribcage Extension',
-    rightLabel: 'Spinal Crunch Peak',
-    leftPhase: 'Lengthen Abs Under Cable Tension',
-    rightPhase: 'Flex Spine Pulling Elbows Toward Knees',
+    leftLabel: 'Extended Rope Setup',
+    rightLabel: 'Loaded Spinal Flexion',
+    leftPhase: 'Hold Rope Beside Ears & Extend Ribcage Under Cable Tension',
+    rightPhase: 'Curl Spine Down Pulling Elbows Toward Knees (Hips Locked)',
     anchors: [
-      { a: [0.51, 0.31], b: [0.59, 0.40], weight: 1.5 },
-      { a: [0.50, 0.42], b: [0.53, 0.49], weight: 1.4 },
-      { a: [0.48, 0.28], b: [0.52, 0.34], weight: 1.4 },
-      { a: [0.35, 0.39], b: [0.39, 0.38], weight: 1.3 },
-      { a: [0.67, 0.39], b: [0.73, 0.39], weight: 1.3 },
-      { a: [0.50, 0.56], b: [0.50, 0.59], weight: 1.2 },
-      { a: [0.45, 0.84], b: [0.45, 0.84] },
-      { a: [0.58, 0.84], b: [0.58, 0.84] },
-      { a: [0.28, 0.08], b: [0.28, 0.08] },
-      { a: [0.22, 0.65], b: [0.22, 0.65] },
+      // Moving head, hands/rope ends, elbows, sternum, and upper abs
+      { a: [0.50, 0.28], b: [0.59, 0.39], weight: 1.6 },
+      { a: [0.42, 0.27], b: [0.52, 0.38], weight: 1.6 },
+      { a: [0.59, 0.30], b: [0.66, 0.40], weight: 1.6 },
+      { a: [0.35, 0.41], b: [0.38, 0.42], weight: 1.3 },
+      { a: [0.68, 0.38], b: [0.76, 0.42], weight: 1.3 },
+      { a: [0.50, 0.40], b: [0.54, 0.49], weight: 1.5 },
+      { a: [0.50, 0.50], b: [0.52, 0.56], weight: 1.3 },
+      // Subtle cable weight-stack lift
+      { a: [0.22, 0.55], b: [0.22, 0.51], weight: 1.2 },
+      // Pinned tower, pulley, hips, and knees
+      { a: [0.16, 0.08], b: [0.16, 0.08] },
+      { a: [0.29, 0.09], b: [0.29, 0.09] },
+      { a: [0.17, 0.72], b: [0.17, 0.72] },
+      { a: [0.49, 0.61], b: [0.49, 0.62] },
+      { a: [0.47, 0.85], b: [0.47, 0.85] },
+      { a: [0.61, 0.84], b: [0.61, 0.84] },
     ],
   },
   ab_crunch: {
@@ -1537,7 +1544,7 @@ export const EXERCISE_ANIMATION_REGISTRY: Record<string, ExerciseAnimationBindin
   cable_crunches: {
     exerciseId: 'cable_crunches',
     rigType: 'cable_crunch',
-    plateId: 'core',
+    plateId: 'cable_crunch',
     matchType: 'dedicated',
   },
   reverse_crunches: {

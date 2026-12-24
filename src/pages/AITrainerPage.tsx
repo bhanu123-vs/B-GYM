@@ -21,6 +21,7 @@ import {
   fetchWeeklyAIReport,
   sendTrainerChat,
 } from '../services/aiService';
+import { getIstDateOffsetIso } from '../hooks/useServerTime';
 
 interface AITrainerPageProps {
   profile: UserProfile;
@@ -110,7 +111,7 @@ export const AITrainerPage: React.FC<AITrainerPageProps> = ({
     setIsLoadingReport(true);
     setReportError(null);
     try {
-      const cutoffDate = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10);
+      const cutoffDate = getIstDateOffsetIso(Date.now(), -6).dateIso;
       const recentWeekSessions = sessions.filter((s) => s.dateIso >= cutoffDate);
       const report = await fetchWeeklyAIReport({
         weekSessions: recentWeekSessions,

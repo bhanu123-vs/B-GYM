@@ -1,3 +1,4 @@
+import { auth } from '../firebase';
 import { Exercise, UserProfile, WeekdayName, WorkoutSession } from '../types';
 
 export interface SessionAnalysisResult {
@@ -31,6 +32,43 @@ export interface RescheduleAdviceResult {
   fatigueOverlapWarning: string;
 }
 
+async function buildApiHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const currentUser = auth.currentUser;
+  if (currentUser) {
+    try {
+      const idToken = await currentUser.getIdToken();
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+    } catch {
+      // Proceed without Authorization header if token refresh fails momentarily
+    }
+  }
+  return headers;
+}
+
+async function parseApiResponse<T>(res: Response, fallbackLabel: string): Promise<T> {
+  const raw = await res.text();
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const serverMsg =
+      data && typeof data.error === 'string' && data.error.trim()
+        ? data.error
+        : `${fallbackLabel} failed (${res.status})`;
+    throw new Error(serverMsg);
+  }
+  if (!data) {
+    throw new Error(`${fallbackLabel} returned an unexpected non-JSON response.`);
+  }
+  return data as T;
+}
+
 export async function sendTrainerChat(params: {
   message: string;
   history: { role: 'user' | 'assistant'; text: string }[];
@@ -41,7 +79,7 @@ export async function sendTrainerChat(params: {
 }): Promise<{ reply: string; usedHistoryCount: number }> {
   const res = await fetch('/api/ai/trainer-chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await buildApiHeaders(),
     body: JSON.stringify({
       message: params.message,
       history: params.history,
@@ -62,11 +100,7 @@ export async function sendTrainerChat(params: {
       recoveryFeedback: params.recoveryFeedback,
     }),
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || `AI request failed (${res.status})`);
-  }
-  return data;
+  return parseApiResponse<{ reply: string; usedHistoryCount: number }>(res, 'AI trainer request');
 }
 
 export async function analyzeCompletedSession(params: {
@@ -78,14 +112,10 @@ export async function analyzeCompletedSession(params: {
 }): Promise<SessionAnalysisResult> {
   const res = await fetch('/api/ai/analyze-session', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await buildApiHeaders(),
     body: JSON.stringify(params),
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || `Session analysis failed (${res.status})`);
-  }
-  return data;
+  return parseApiResponse<SessionAnalysisResult>(res, 'Session analysis');
 }
 
 export async function fetchWeeklyAIReport(params: {
@@ -95,14 +125,10 @@ export async function fetchWeeklyAIReport(params: {
 }): Promise<WeeklyReportResult> {
   const res = await fetch('/api/ai/weekly-report', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await buildApiHeaders(),
     body: JSON.stringify(params),
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || `Weekly report failed (${res.status})`);
-  }
-  return data;
+  return parseApiResponse<WeeklyReportResult>(res, 'Weekly report');
 }
 
 export async function fetchRescheduleAdvice(params: {
@@ -115,12 +141,8 @@ export async function fetchRescheduleAdvice(params: {
 }): Promise<RescheduleAdviceResult> {
   const res = await fetch('/api/ai/reschedule-advice', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await buildApiHeaders(),
     body: JSON.stringify(params),
   });
-  const data = await res.json();
-  if (!res.ok) {
-    throw new Error(data.error || `Reschedule evaluation failed (${res.status})`);
-  }
-  return data;
+  return parseApiResponse<RescheduleAdviceResult>(res, 'Reschedule evaluation');
 }
