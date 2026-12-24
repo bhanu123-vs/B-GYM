@@ -1,6 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import defaultConfig from '../firebase-applet-config.json';
 
 const env = import.meta.env;
@@ -28,10 +34,20 @@ const resolvedDatabaseId = hasEnvFirebase
   : (defaultConfig.firestoreDatabaseId || '').trim();
 
 const app = initializeApp(firebaseConfig);
-export const db =
-  resolvedDatabaseId && resolvedDatabaseId !== '(default)'
-    ? getFirestore(app, resolvedDatabaseId)
-    : getFirestore(app);
+function createFirestoreDb(): Firestore {
+  const settings = { experimentalAutoDetectLongPolling: true };
+  try {
+    return resolvedDatabaseId && resolvedDatabaseId !== '(default)'
+      ? initializeFirestore(app, settings, resolvedDatabaseId)
+      : initializeFirestore(app, settings);
+  } catch {
+    return resolvedDatabaseId && resolvedDatabaseId !== '(default)'
+      ? getFirestore(app, resolvedDatabaseId)
+      : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreDb();
 export const activeFirebaseProjectId = firebaseConfig.projectId;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
@@ -147,18 +163,38 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function testFirestoreConnection(): Promise<boolean> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration: client is offline.');
-      return false;
-    }
-    // Permission denied on nonexistent test doc still proves online connectivity
-    return true;
-  }
+function isOfflineError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error || '');
+  return message.toLowerCase().includes('the client is offline');
 }
 
-void testFirestoreConnection();
+export async function testFirestoreConnection(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return false;
+  }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+      return true;
+    } catch (error) {
+      if (isOfflineError(error)) {
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          continue;
+        }
+        console.warn(
+          'Firestore connectivity check could not reach the server while offline. Data will sync automatically once connected.'
+        );
+        return false;
+      }
+      // Permission denied on nonexistent test doc still proves online connectivity
+      return true;
+    }
+  }
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  void testFirestoreConnection();
+}
