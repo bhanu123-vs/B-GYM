@@ -69,6 +69,17 @@ const mustNotEqual: Array<[string, string, string]> = [
   ['barbell_shrugs', 'shrugs', 'Barbell Shrugs must use dedicated barbell shrug plate'],
   ['cable_crunches', 'ab_crunch', 'Cable Crunches must not use floor ab crunch plate'],
   ['cable_crunches', 'reverse_crunch', 'Cable Crunches must not use floor reverse crunch plate'],
+  ['low_to_high_cable_fly', 'cable_fly', 'Low-to-High Cable Fly must use dedicated low-pulley plate'],
+  ['flat_dumbbell_press', 'chest', 'Flat Dumbbell Press must not use barbell bench plate'],
+  ['dumbbell_hex_press', 'chest', 'Dumbbell Hex Press must not use barbell bench plate'],
+  ['overhead_cable_triceps_extension', 'overhead_triceps', 'Overhead Cable Triceps Extension must not use dumbbell plate'],
+  ['incline_dumbbell_triceps_extension', 'overhead_triceps', 'Incline Dumbbell Triceps Extension must not use standing dumbbell plate'],
+  ['pull_ups', 'back_pulldown', 'Pull-Ups must not use seated lat pulldown machine plate'],
+  ['straight_bar_pushdown', 'triceps', 'Straight-Bar Pushdown must not use rope pushdown plate'],
+  ['reverse_grip_cable_pushdown', 'triceps', 'Reverse-Grip Cable Pushdown must not use overhand rope plate'],
+  ['incline_machine_chest_press', 'chest', 'Incline Machine Chest Press must not use flat barbell plate'],
+  ['flat_machine_chest_press', 'chest', 'Flat Machine Chest Press must not use flat barbell plate'],
+  ['goblet_squats', 'squat', 'Goblet Squats must not use barbell back squat plate'],
 ];
 
 const forbiddenFailures: string[] = [];
